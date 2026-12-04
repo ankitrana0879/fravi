@@ -4,18 +4,14 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: FRAVI_STORAGE_DIR
-        value: /data/storage
+        value: /tmp/fravi-storage
       - key: FRAVI_RETENTION_HOURS
         value: "24"
       - key: FRAVI_MAX_DURATION_SECONDS
         value: "90.0"
       - key: FRAVI_CORS_ORIGIN_REGEX
         value: "https://.*\\.vercel\\.app"
-    disk:
-      name: fravi-storage
-      mountPath: /data/storage
-      sizeGB: 10
