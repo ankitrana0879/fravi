@@ -5,6 +5,7 @@ import {
   createAlbum,
   fetchAlbumById,
   fetchExtractionProgress,
+  fetchHealth,
   fetchJobFrames,
   fetchPoseLibrary,
   getExtractionStreamUrl,
@@ -77,6 +78,21 @@ export function App() {
   const [isAdvanced, setIsAdvanced] = useState<boolean>(hasDevQueryFlag);
   const [isTabHidden, setIsTabHidden] = useState<boolean>(false);
   const [isLowEndDevice] = useState<boolean>(detectLowEndDevice);
+  const [backendStatus, setBackendStatus] = useState<"checking" | "ready" | "waking">("checking");
+
+  const pingBackendWakeup = async () => {
+    setBackendStatus("checking");
+    try {
+      await fetchHealth();
+      setBackendStatus("ready");
+    } catch {
+      setBackendStatus("waking");
+    }
+  };
+
+  useEffect(() => {
+    void pingBackendWakeup();
+  }, []);
 
   const setScreen = (next: Screen, pushHistory = true) => {
     setScreenState(next);
@@ -512,8 +528,11 @@ export function App() {
       setUploadError(
         err instanceof Error
           ? err.message
-          : "Couldn't upload that clip — please try another video."
+          : "server is waking up, retry in a moment"
       );
+      if (backendStatus !== "ready") {
+        setUploadError("server is waking up, retry in a moment");
+      }
       setScreen("upload");
     } finally {
       abortRef.current = null;
@@ -690,6 +709,8 @@ export function App() {
             uploadProgress={uploadProgress}
             error={uploadError}
             loadingDemo={loadingDemo}
+            backendStatus={backendStatus}
+            onRetryBackend={() => void pingBackendWakeup()}
             onPickAndUpload={(file) => void handlePickAndUpload(file)}
             onCancelUpload={() => void handleCancelUploadOrJob()}
             onTryDemo={() => void handleTryDemo()}

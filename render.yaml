@@ -13,5 +13,7 @@ services:
         value: "24"
       - key: FRAVI_MAX_DURATION_SECONDS
         value: "90.0"
+      - key: FRAVI_QUEUE_WORKERS
+        value: "1"
       - key: FRAVI_CORS_ORIGIN_REGEX
         value: "https://.*\\.vercel\\.app"

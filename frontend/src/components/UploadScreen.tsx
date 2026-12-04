@@ -21,6 +21,8 @@ interface UploadScreenProps {
   uploadProgress: number;
   error: string | null;
   loadingDemo: boolean;
+  backendStatus?: "checking" | "ready" | "waking";
+  onRetryBackend?: () => void;
   onPickAndUpload: (file: File) => void;
   onCancelUpload: () => void;
   onTryDemo: () => void;
@@ -32,6 +34,8 @@ export function UploadScreen({
   uploadProgress,
   error,
   loadingDemo,
+  backendStatus = "ready",
+  onRetryBackend,
   onPickAndUpload,
   onCancelUpload,
   onTryDemo,
@@ -145,6 +149,17 @@ export function UploadScreen({
                   {loadingDemo ? "loading demo…" : "try demo"}
                 </button>
               </div>
+
+              {backendStatus === "waking" && (
+                <div className="mono-caption" role="status" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <span>waking up the server, 30 sec…</span>
+                  {onRetryBackend && (
+                    <button type="button" className="footer-link-btn" onClick={onRetryBackend}>
+                      retry
+                    </button>
+                  )}
+                </div>
+              )}
 
               {displayError && (
                 <div className="error-banner" role="alert">
