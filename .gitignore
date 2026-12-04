@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Build outputs
+frontend/dist/
+
+# Uploaded media and job artifacts
+storage/uploads/*
+!storage/uploads/.gitkeep
+storage/jobs/*
+!storage/jobs/.gitkeep
+storage/frames/*
+!storage/frames/.gitkeep
+storage/albums/*
+!storage/albums/.gitkeep
+storage/*.db*
+storage/demo_cache/
+
+# Environment
+.env
+.env.local

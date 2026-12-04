@@ -1,0 +1,270 @@
+{
+  "version": "1.0.0",
+  "description": "Data-driven pose & angle library for Fravi. Add new poses by appending an entry to 'poses'.",
+  "poses": [
+    {
+      "id": "peace_sign_selfie",
+      "label": "peace sign selfie",
+      "emoji": "✌️",
+      "description": "Close or upper-body selfie framing paired with a clear peace sign gesture.",
+      "category": "selfie",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_peace_sign", "op": "eq", "value": true, "weight": 0.55, "required": true },
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.25, "required": true },
+        { "feature": "face_size_pct", "op": "gte", "value": 2.5, "ideal": 9.0, "weight": 0.20, "required": false }
+      ]
+    },
+    {
+      "id": "pinch_the_air",
+      "label": "pinch the air",
+      "emoji": "🤌",
+      "description": "Hand extended away from the face with thumb and index fingertips pinched toward the lens.",
+      "category": "hands",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_hands", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "has_pinch_gesture", "op": "eq", "value": true, "weight": 0.55, "required": true },
+        { "feature": "hand_far_from_face", "op": "eq", "value": true, "weight": 0.25, "required": true }
+      ]
+    },
+    {
+      "id": "hand_on_hip",
+      "label": "hand on hip",
+      "emoji": "💁",
+      "description": "One or both hands resting on the hip with an outward bent elbow.",
+      "category": "pose",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "any_wrist_near_hip", "op": "eq", "value": true, "weight": 0.50, "required": true },
+        { "feature": "max_elbow_bend", "op": "gte", "value": 35.0, "ideal": 75.0, "weight": 0.30, "required": true }
+      ]
+    },
+    {
+      "id": "walking_away_over_shoulder",
+      "label": "walking away over-shoulder",
+      "emoji": "🚶",
+      "description": "Mid-stride walking posture angled away from camera while glancing back over the shoulder.",
+      "category": "editorial",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.15, "required": true },
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "torso_yaw_abs", "op": "gte", "value": 28.0, "ideal": 55.0, "weight": 0.25, "required": true },
+        { "feature": "face_yaw_abs", "op": "lte", "value": 40.0, "weight": 0.20, "required": true },
+        { "feature": "feet_stride_ratio", "op": "gte", "value": 0.12, "ideal": 0.35, "weight": 0.20, "required": false }
+      ]
+    },
+    {
+      "id": "squat_crouch",
+      "label": "squat / crouch",
+      "emoji": "🧎",
+      "description": "Low crouched or squatting stance with deeply bent knees.",
+      "category": "pose",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "max_knee_bend", "op": "gte", "value": 85.0, "ideal": 120.0, "weight": 0.55, "required": true },
+        { "feature": "hip_height_ratio", "op": "gte", "value": 0.52, "ideal": 0.72, "weight": 0.25, "required": false }
+      ]
+    },
+    {
+      "id": "sitting_on_floor_casual",
+      "label": "sitting on floor casually",
+      "emoji": "🪷",
+      "description": "Relaxed floor-seated posture with hips and ankles low near the ground plane.",
+      "category": "seated",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "hip_height_ratio", "op": "gte", "value": 0.60, "ideal": 0.76, "weight": 0.30, "required": true },
+        { "feature": "hip_to_knee_drop", "op": "lte", "value": 0.30, "weight": 0.25, "required": true },
+        { "feature": "ankle_to_knee_drop", "op": "lte", "value": 0.26, "weight": 0.25, "required": true }
+      ]
+    },
+    {
+      "id": "looking_down_phone_candid",
+      "label": "looking down at phone candid",
+      "emoji": "📱",
+      "description": "Head tilted downward with bent arms holding a phone near chest/waist height.",
+      "category": "candid",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "face_pitch", "op": "lte", "value": -10.0, "ideal": -22.0, "weight": 0.45, "required": true },
+        { "feature": "any_hand_near_chest_phone", "op": "eq", "value": true, "weight": 0.35, "required": true }
+      ]
+    },
+    {
+      "id": "sunglasses_push_up",
+      "label": "sunglasses push-up",
+      "emoji": "🕶️",
+      "description": "Pinched fingertips touching the nose bridge or temple to adjust sunglasses.",
+      "category": "hands",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.25, "required": true },
+        { "feature": "any_hand_at_glasses", "op": "eq", "value": true, "weight": 0.75, "required": true }
+      ]
+    },
+    {
+      "id": "tucking_hair_behind_ear",
+      "label": "tucking hair behind ear",
+      "emoji": "🌸",
+      "description": "Fingertips positioned delicately near the ear/temple tucking hair back.",
+      "category": "candid",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.25, "required": true },
+        { "feature": "has_hands", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "any_hand_near_ear", "op": "eq", "value": true, "weight": 0.55, "required": true }
+      ]
+    },
+    {
+      "id": "laughing_candid",
+      "label": "laughing candid",
+      "emoji": "😂",
+      "description": "Genuine mid-laugh expression, especially with an unposed or slightly turned angle.",
+      "category": "candid",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "is_laughing", "op": "eq", "value": true, "weight": 0.60, "required": true },
+        { "feature": "looking_away", "op": "eq", "value": true, "weight": 0.20, "required": false }
+      ]
+    },
+    {
+      "id": "car_selfie_angle",
+      "label": "car selfie angle",
+      "emoji": "🚗",
+      "description": "Close-up seated angle with diagonal seatbelt or headrest cushion cues behind the head.",
+      "category": "selfie",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "framing_type", "op": "in", "value": ["close_up", "chest_up", "waist_up"], "weight": 0.25, "required": true },
+        { "feature": "car_interior_score", "op": "gte", "value": 0.45, "ideal": 0.85, "weight": 0.55, "required": true }
+      ]
+    },
+    {
+      "id": "mirror_fit_check",
+      "label": "mirror fit-check",
+      "emoji": "🪞",
+      "description": "Upper/full-body framing with phone held at chest/face height to show the outfit.",
+      "category": "selfie",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "framing_type", "op": "in", "value": ["full_body", "three_quarter", "waist_up"], "weight": 0.25, "required": true },
+        { "feature": "any_hand_near_chest_phone", "op": "eq", "value": true, "weight": 0.35, "required": true },
+        { "feature": "mirror_phone_cue", "op": "gte", "value": 0.12, "ideal": 0.30, "weight": 0.20, "required": false }
+      ]
+    },
+    {
+      "id": "dangling_arm_casual",
+      "label": "dangling arm casual",
+      "emoji": "🫠",
+      "description": "Effortless relaxed stance with a straight, loose arm hanging naturally at the side.",
+      "category": "casual",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.25, "required": true },
+        { "feature": "any_arm_dangling", "op": "eq", "value": true, "weight": 0.75, "required": true }
+      ]
+    },
+    {
+      "id": "stretch_pose",
+      "label": "stretch pose",
+      "emoji": "🙆",
+      "description": "Arm or both arms extended high overhead in an open, dynamic stretch.",
+      "category": "pose",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.25, "required": true },
+        { "feature": "any_arm_stretched_overhead", "op": "eq", "value": true, "weight": 0.55, "required": true },
+        { "feature": "both_arms_stretched", "op": "eq", "value": true, "weight": 0.20, "required": false }
+      ]
+    },
+    {
+      "id": "leaning_wall_one_foot_up",
+      "label": "leaning on wall (one foot up)",
+      "emoji": "🧱",
+      "description": "Angled torso lean paired with one foot propped noticeably higher than the standing foot.",
+      "category": "pose",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.15, "required": true },
+        { "feature": "body_lean_abs", "op": "gte", "value": 7.5, "ideal": 16.0, "weight": 0.40, "required": true },
+        { "feature": "feet_height_asymmetry", "op": "gte", "value": 0.20, "ideal": 0.45, "weight": 0.45, "required": true }
+      ]
+    },
+    {
+      "id": "hands_in_hoodie_pocket",
+      "label": "hands in hoodie pocket",
+      "emoji": "🧥",
+      "description": "Bent elbows with wrists tucked inward across the front kangaroo/hoodie pocket zone.",
+      "category": "casual",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "any_wrist_at_hoodie_pocket", "op": "eq", "value": true, "weight": 0.45, "required": true },
+        { "feature": "max_elbow_bend", "op": "gte", "value": 28.0, "ideal": 70.0, "weight": 0.20, "required": true },
+        { "feature": "both_wrists_at_hoodie_pocket", "op": "eq", "value": true, "weight": 0.15, "required": false }
+      ]
+    },
+    {
+      "id": "back_turned_looking_back",
+      "label": "back turned looking back",
+      "emoji": "👀",
+      "description": "Shoulders turned away from the camera while turning the head back toward the lens.",
+      "category": "editorial",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.25, "required": true },
+        { "feature": "torso_yaw_abs", "op": "gte", "value": 42.0, "ideal": 70.0, "weight": 0.35, "required": true },
+        { "feature": "face_yaw_abs", "op": "lte", "value": 42.0, "weight": 0.20, "required": true }
+      ]
+    },
+    {
+      "id": "crossed_leg_sitting",
+      "label": "crossed-leg sitting",
+      "emoji": "🪑",
+      "description": "Seated posture with one ankle or knee crossed over the opposite leg.",
+      "category": "seated",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_pose", "op": "eq", "value": true, "weight": 0.20, "required": true },
+        { "feature": "hip_to_knee_drop", "op": "lte", "value": 0.38, "weight": 0.30, "required": true },
+        { "feature": "legs_crossed_x", "op": "eq", "value": true, "weight": 0.50, "required": true }
+      ]
+    },
+    {
+      "id": "hand_on_neck_pose",
+      "label": "hand on neck",
+      "emoji": "✨",
+      "description": "Hand resting along the neck or collarbone below the chin.",
+      "category": "hands",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.25, "required": true },
+        { "feature": "any_hand_on_neck", "op": "eq", "value": true, "weight": 0.75, "required": true }
+      ]
+    },
+    {
+      "id": "thinking_pose",
+      "label": "thinking pose",
+      "emoji": "🤔",
+      "description": "Hand resting on the chin with a bent elbow and contemplative or off-camera gaze.",
+      "category": "hands",
+      "min_confidence": 0.55,
+      "rules": [
+        { "feature": "has_face", "op": "eq", "value": true, "weight": 0.15, "required": true },
+        { "feature": "any_hand_near_chin", "op": "eq", "value": true, "weight": 0.45, "required": true },
+        { "feature": "max_elbow_bend", "op": "gte", "value": 60.0, "ideal": 105.0, "weight": 0.20, "required": true },
+        { "feature": "looking_away", "op": "eq", "value": true, "weight": 0.20, "required": false }
+      ]
+    }
+  ]
+}

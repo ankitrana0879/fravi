@@ -1,0 +1,74 @@
+"""Shared runtime helpers: thread-local MediaPipe model caching, fast inference resize, and thumbnails."""
+
+from __future__ import annotations
+
+import os
+import threading
+from pathlib import Path
+from typing import Callable, TypeVar
+
+import cv2
+import numpy as np
+
+T = TypeVar("T")
+
+_THREAD_LOCAL = threading.local()
+_INIT_LOCK = threading.Lock()
+
+
+def optimal_analysis_workers(cap: int = 8) -> int:
+    """Choose a balanced worker count for CPU-bound MediaPipe/OpenCV threads."""
+    cpus = os.cpu_count() or 4
+    return max(2, min(cap, max(2, cpus // 2)))
+
+
+def get_cached_thread_resource(cache_key: tuple[object, ...], factory: Callable[[], T]) -> T:
+    """Return a cached resource bound to the current worker thread, creating it once."""
+    cache: dict[tuple[object, ...], object] | None = getattr(_THREAD_LOCAL, "resources", None)
+    if cache is None:
+        cache = {}
+        _THREAD_LOCAL.resources = cache
+
+    if cache_key not in cache:
+        # Serialize first-time TFLite graph creation across threads for safety
+        with _INIT_LOCK:
+            cache[cache_key] = factory()
+    return cache[cache_key]  # type: ignore[return-value]
+
+
+def downscale_bgr_max_dim(bgr: np.ndarray, max_dim: int = 1080) -> np.ndarray:
+    """Return BGR resized proportionally if max(h, w) > max_dim; preserves full accuracy faster."""
+    h, w = bgr.shape[:2]
+    longest = max(h, w)
+    if longest <= max_dim:
+        return bgr
+    scale = max_dim / float(longest)
+    new_w = max(1, int(round(w * scale)))
+    new_h = max(1, int(round(h * scale)))
+    return cv2.resize(bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
+
+
+def load_bgr_for_inference(image_path: Path, max_dim: int = 1080) -> np.ndarray:
+    """Decode frame image and optionally downscale cleanly for rapid vision inference."""
+    bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise ValueError(f"Unable to read frame image: {image_path}")
+    return downscale_bgr_max_dim(bgr, max_dim=max_dim)
+
+
+def generate_frame_thumbnail(
+    image_path: Path,
+    thumb_path: Path,
+    max_dim: int = 600,
+    jpeg_quality: int = 86,
+) -> Path:
+    """Write a fast grid-sized JPEG thumbnail while leaving original resolution untouched."""
+    if thumb_path.is_file():
+        return thumb_path
+    bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise ValueError(f"Unable to read frame for thumbnail: {image_path}")
+    resized = downscale_bgr_max_dim(bgr, max_dim=max_dim)
+    thumb_path.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(thumb_path), resized, [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality])
+    return thumb_path
