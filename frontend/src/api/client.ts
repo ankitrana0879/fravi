@@ -4,84 +4,6 @@ export const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".webm"] as const;
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
-const GUEST_ID_KEY = "fravi_guest_id";
-const AUTH_TOKEN_KEY = "fravi_auth_token";
-
-export function getOrCreateGuestId(): string {
-  try {
-    let gid = window.localStorage.getItem(GUEST_ID_KEY);
-    if (!gid) {
-      gid = `gst_${Math.random().toString(36).slice(2, 14)}${Date.now().toString(36)}`;
-      window.localStorage.setItem(GUEST_ID_KEY, gid);
-    }
-    document.cookie = `fravi_guest=${encodeURIComponent(gid)}; path=/; SameSite=Lax`;
-    return gid;
-  } catch {
-    return "gst_session";
-  }
-}
-
-export function getAuthToken(): string | null {
-  try {
-    return window.localStorage.getItem(AUTH_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setAuthToken(token: string | null): void {
-  try {
-    if (token) {
-      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
-      document.cookie = `fravi_token=${encodeURIComponent(token)}; path=/; SameSite=Lax`;
-    } else {
-      window.localStorage.removeItem(AUTH_TOKEN_KEY);
-      document.cookie = "fravi_token=; path=/; Max-Age=0; SameSite=Lax";
-    }
-  } catch {
-    // Ignore storage restriction
-  }
-}
-
-export function isDevFlagEnabled(): boolean {
-  try {
-    return new URLSearchParams(window.location.search).get("dev") === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  const headers: Record<string, string> = {
-    "X-Guest-Id": getOrCreateGuestId(),
-    ...extra,
-  };
-  const token = getAuthToken();
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  if (isDevFlagEnabled()) {
-    headers["X-Dev-Mode"] = "1";
-  }
-  return headers;
-}
-
-export class CreditGateError extends Error {
-  code: "out_of_credits" | "guest_limit_reached";
-  credits: number;
-  constructor(code: "out_of_credits" | "guest_limit_reached", message: string, credits = 0) {
-    super(message);
-    this.code = code;
-    this.credits = credits;
-  }
-}
-
-export class AuthRequiredError extends Error {
-  constructor(message = "Sign in to continue.") {
-    super(message);
-  }
-}
-
 export function resolveApiUrl(path: string): string {
   if (!path) return path;
   if (/^https?:\/\//i.test(path)) return path;
@@ -738,10 +660,6 @@ export function uploadVideo(
     formData.append("file", file);
 
     xhr.open("POST", resolveApiUrl("/api/videos/upload"));
-    const authHdrs = getAuthHeaders();
-    for (const [k, v] of Object.entries(authHdrs)) {
-      xhr.setRequestHeader(k, v);
-    }
     xhr.responseType = "json";
     xhr.timeout = 120000;
 
@@ -831,25 +749,15 @@ export async function startExtraction(
 ): Promise<ExtractionProgressResponse> {
   const res = await fetch(resolveApiUrl(`/api/videos/${encodeURIComponent(jobId)}/extract`), {
     method: "POST",
-    headers: getAuthHeaders({
+    headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
-    }),
+    },
     body: JSON.stringify(options),
   });
 
   if (!res.ok) {
     const errPayload = await res.json().catch(() => null);
-    if (res.status === 401) {
-      throw new AuthRequiredError();
-    }
-    if (res.status === 402 && errPayload && typeof errPayload === "object" && "detail" in errPayload) {
-      const det = (errPayload as { detail: unknown }).detail;
-      if (det && typeof det === "object" && "code" in det) {
-        const obj = det as { code: "out_of_credits" | "guest_limit_reached"; message?: string; credits?: number };
-        throw new CreditGateError(obj.code, obj.message || "Out of credits", obj.credits ?? 0);
-      }
-    }
     const detail =
       errPayload && typeof errPayload === "object" && "detail" in errPayload
         ? String((errPayload as { detail: unknown }).detail)
@@ -1234,13 +1142,12 @@ export interface AlbumResponse {
 export async function createAlbum(payload: AlbumCreateRequest): Promise<AlbumResponse> {
   const res = await fetch(resolveApiUrl("/api/albums"), {
     method: "POST",
-    headers: getAuthHeaders({
+    headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
-    }),
+    },
     body: JSON.stringify(payload),
   });
-  if (res.status === 401) throw new AuthRequiredError();
   if (!res.ok) {
     throw new Error(`Album creation failed (${res.status})`);
   }
@@ -1359,7 +1266,7 @@ export interface DemoLoadResponse {
 export async function loadDemoExperience(): Promise<DemoLoadResponse> {
   const res = await fetch(resolveApiUrl("/api/demo/load"), {
     method: "POST",
-    headers: getAuthHeaders({ Accept: "application/json" }),
+    headers: { Accept: "application/json" },
   });
   if (!res.ok) {
     throw new Error(`Failed to load demo clip (${res.status})`);
@@ -1370,183 +1277,4 @@ export async function loadDemoExperience(): Promise<DemoLoadResponse> {
     frames: { ...data.frames, frames: data.frames.frames.map(normalizeFrameUrls) },
     album: normalizeAlbumUrls(data.album),
   };
-}
-
-// ============================================================================
-// Accounts, Credits & Payments API
-// ============================================================================
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  display_name?: string | null;
-  avatar_url?: string | null;
-  auth_provider: string;
-  plan_tier: string;
-  subscription_status?: string;
-  credits: number;
-}
-
-export interface AccountMeResponse {
-  authenticated: boolean;
-  user: AuthUser | null;
-  guest?: { guest_id: string; free_videos_used: number; remaining_free: number } | null;
-  credits: number;
-  dev_unlimited: boolean;
-}
-
-export interface PricingPlanItem {
-  id: string;
-  name: string;
-  tagline: string;
-  price_display: string;
-  price_cents: number;
-  currency: string;
-  billing_period: "free" | "one_time" | "monthly";
-  credits: number;
-  max_video_seconds: number;
-  priority_processing: boolean;
-  badge?: string | null;
-  features: string[];
-}
-
-export interface BillingSummaryResponse {
-  credits: number;
-  plan_tier: string;
-  subscription_status: string;
-  transactions: Array<{
-    id: string;
-    amount: number;
-    reason: string;
-    job_id: string | null;
-    created_at: string;
-  }>;
-  purchases: Array<{
-    id: string;
-    provider: string;
-    plan_id: string;
-    credits_added: number;
-    amount_cents: number;
-    currency: string;
-    status: string;
-    created_at: string;
-  }>;
-}
-
-export async function fetchAccountMe(): Promise<AccountMeResponse> {
-  const res = await fetch(resolveApiUrl("/api/auth/me"), {
-    headers: getAuthHeaders({ Accept: "application/json" }),
-  });
-  if (!res.ok) throw new Error("Could not load account status.");
-  return res.json() as Promise<AccountMeResponse>;
-}
-
-export async function signInWithGoogle(email?: string): Promise<{ access_token: string; user: AuthUser }> {
-  const res = await fetch(resolveApiUrl("/api/auth/google"), {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", Accept: "application/json" }),
-    body: JSON.stringify({ email: email || "demo.google.user@gmail.com", display_name: "Fravi Creator" }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => null);
-    throw new Error(err?.detail || "Google sign-in failed.");
-  }
-  const data = (await res.json()) as { access_token: string; user: AuthUser };
-  setAuthToken(data.access_token);
-  return data;
-}
-
-export async function signInWithMagicLink(email: string): Promise<{ access_token: string; user: AuthUser }> {
-  const res = await fetch(resolveApiUrl("/api/auth/magic-link"), {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", Accept: "application/json" }),
-    body: JSON.stringify({ email }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => null);
-    throw new Error(err?.detail || "Could not send magic link.");
-  }
-  const data = (await res.json()) as { access_token: string; user: AuthUser };
-  setAuthToken(data.access_token);
-  return data;
-}
-
-export async function deleteMyAccount(): Promise<void> {
-  const res = await fetch(resolveApiUrl("/api/auth/account"), {
-    method: "DELETE",
-    headers: getAuthHeaders({ Accept: "application/json" }),
-  });
-  if (!res.ok) throw new Error("Could not delete account.");
-  setAuthToken(null);
-}
-
-export async function fetchPricingPlans(): Promise<{
-  provider: string;
-  test_mode: boolean;
-  plans: PricingPlanItem[];
-}> {
-  const res = await fetch(resolveApiUrl("/api/billing/plans"), {
-    headers: getAuthHeaders({ Accept: "application/json" }),
-  });
-  if (!res.ok) throw new Error("Could not load pricing.");
-  return res.json();
-}
-
-export async function fetchBillingSummary(): Promise<BillingSummaryResponse> {
-  const res = await fetch(resolveApiUrl("/api/billing/summary"), {
-    headers: getAuthHeaders({ Accept: "application/json" }),
-  });
-  if (!res.ok) throw new Error("Could not load billing summary.");
-  return res.json() as Promise<BillingSummaryResponse>;
-}
-
-export async function createCheckoutSession(
-  planId: string
-): Promise<{ checkout_url: string; session_id: string; test_mode: boolean }> {
-  const base = window.location.origin + window.location.pathname;
-  const res = await fetch(resolveApiUrl("/api/billing/checkout"), {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", Accept: "application/json" }),
-    body: JSON.stringify({
-      plan_id: planId,
-      success_url: `${base}?checkout=success`,
-      cancel_url: `${base}?checkout=cancelled`,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => null);
-    throw new Error(err?.detail || "Checkout unavailable right now.");
-  }
-  return res.json();
-}
-
-export async function confirmTestCheckout(
-  sessionId: string,
-  planId: string
-): Promise<{ credits: number; credits_added: number; message: string }> {
-  const res = await fetch(resolveApiUrl("/api/billing/test-checkout/confirm"), {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", Accept: "application/json" }),
-    body: JSON.stringify({ session_id: sessionId, plan_id: planId }),
-  });
-  if (!res.ok) throw new Error("Could not confirm test checkout.");
-  return res.json();
-}
-
-export async function createCustomerPortal(): Promise<{ portal_url: string }> {
-  const res = await fetch(resolveApiUrl("/api/billing/portal"), {
-    method: "POST",
-    headers: getAuthHeaders({ Accept: "application/json" }),
-  });
-  if (!res.ok) throw new Error("Portal unavailable right now.");
-  return res.json();
-}
-
-export async function grantDev50Credits(): Promise<{ credits: number; message: string }> {
-  const res = await fetch(resolveApiUrl("/api/billing/dev-grant"), {
-    method: "POST",
-    headers: getAuthHeaders({ Accept: "application/json" }),
-  });
-  if (!res.ok) throw new Error("Dev credit grant failed.");
-  return res.json();
 }

@@ -155,3 +155,28 @@ def test_three_video_demo_sweep_all_vibes_rules_and_downloads(
     assert zip_resp.status_code == 200
     with zipfile.ZipFile(io.BytesIO(zip_resp.content)) as zf:
         assert len(zf.namelist()) >= 8
+
+
+def test_five_consecutive_videos_unlimited_and_no_auth(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Confirm anyone can process 5 videos in a row with zero auth/credit limits."""
+    _patch_storage(monkeypatch, tmp_path)
+    clip_path = tmp_path / "loop.mp4"
+    _generate_clip(clip_path, width=640, height=480, luma=120)
+    raw = clip_path.read_bytes()
+
+    for i in range(5):
+        up = client.post(
+            "/api/videos/upload",
+            files={"file": (f"loop_{i}.mp4", raw, "video/mp4")},
+        )
+        assert up.status_code == 201
+        jid = up.json()["job_id"]
+        ext = client.post(
+            f"/api/videos/{jid}/extract",
+            json={"sample_fps": 2.0, "image_format": "jpg"},
+        )
+        assert ext.status_code == 202
+

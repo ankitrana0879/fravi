@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  AuthRequiredError,
-  CreditGateError,
   DEFAULT_FIRE_WEIGHTS,
   cancelExtraction,
   createAlbum,
-  deleteMyAccount,
-  fetchAccountMe,
   fetchExtractionProgress,
   fetchJobFrames,
   fetchPoseLibrary,
@@ -16,13 +12,11 @@ import {
   rescoreJobFrames,
   resolveApiUrl,
   searchFramesByVibe,
-  setAuthToken,
   startExtraction,
   uploadVideo,
   type AlbumMatchMode,
   type AlbumPreset,
   type AlbumResponse,
-  type AuthUser,
   type ExtractionProgressResponse,
   type FireScoreWeights,
   type FrameMetadata,
@@ -31,14 +25,10 @@ import {
   type UploadResponse,
   type VibeSearchResponse,
 } from "./api/client";
-import { AccountModal } from "./components/AccountModal";
 import { AlbumViewScreen } from "./components/AlbumViewScreen";
-import { AuthModal } from "./components/AuthModal";
 import { FilterSelectScreen } from "./components/FilterSelectScreen";
 import { FrameModal } from "./components/FrameModal";
 import { Header } from "./components/Header";
-import { OutOfCreditsModal } from "./components/OutOfCreditsModal";
-import { PricingModal } from "./components/PricingModal";
 import { PrivacyScreen } from "./components/PrivacyScreen";
 import { UploadScreen } from "./components/UploadScreen";
 import {
@@ -65,33 +55,6 @@ export function App() {
 
   const [screen, setScreen] = useState<Screen>("upload");
   const [isAdvanced, setIsAdvanced] = useState<boolean>(hasDevQueryFlag);
-
-  // Account, credits & billing modal state
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [credits, setCredits] = useState<number>(1);
-  const [devUnlimited, setDevUnlimited] = useState<boolean>(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authModalReason, setAuthModalReason] = useState<string | null>(null);
-  const [outOfCreditsOpen, setOutOfCreditsOpen] = useState(false);
-  const [pricingOpen, setPricingOpen] = useState(false);
-  const [pricingSuccessCredits, setPricingSuccessCredits] = useState<number | null>(null);
-  const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const pendingFileAfterAuthRef = useRef<File | null>(null);
-
-  const refreshAccount = async () => {
-    try {
-      const me = await fetchAccountMe();
-      setAuthUser(me.user);
-      setCredits(me.credits);
-      setDevUnlimited(me.dev_unlimited);
-    } catch {
-      // Graceful degradation if auth/billing backend is unreachable
-    }
-  };
-
-  useEffect(() => {
-    void refreshAccount();
-  }, []);
 
   const [poseLibraryCatalog, setPoseLibraryCatalog] = useState<PoseLibraryCatalogItem[]>([]);
   const [ageGateAccepted, setAgeGateAccepted] = useState<boolean>(true);
@@ -266,11 +229,6 @@ export function App() {
       setAlbumResult(res);
       setScreen("album");
     } catch (err) {
-      if (err instanceof AuthRequiredError) {
-        setAuthModalReason("sign in to view and customize ur album.");
-        setAuthModalOpen(true);
-        return;
-      }
       setAlbumError(err instanceof Error ? err.message : "Could not load your photos.");
     } finally {
       setBuildingAlbum(false);
@@ -284,7 +242,6 @@ export function App() {
       setFramesResult(frames);
       if (frames.fire_weights) setFireWeights(frames.fire_weights);
       setIsProcessing(false);
-      void refreshAccount();
       if (pendingAutoOpenRef.current) {
         pendingAutoOpenRef.current = false;
         setQueuedAutoOpen(false);
@@ -292,7 +249,6 @@ export function App() {
       }
     } catch (err) {
       setIsProcessing(false);
-      void refreshAccount();
       setAlbumError(err instanceof Error ? err.message : "Could not load your photos.");
     }
   };
@@ -427,30 +383,11 @@ export function App() {
         include_keyframes: true,
       });
       setExtractionProgress(initialProgress);
-      void refreshAccount();
       beginExtractionStream(result.job_id);
     } catch (err) {
       setIsUploading(false);
       setIsProcessing(false);
       if (err instanceof DOMException && err.name === "AbortError") return;
-      if (err instanceof CreditGateError) {
-        if (err.code === "guest_limit_reached") {
-          pendingFileAfterAuthRef.current = file;
-          setAuthModalReason("make a free account to keep going.");
-          setAuthModalOpen(true);
-        } else {
-          setOutOfCreditsOpen(true);
-        }
-        setScreen(albumResult ? "album" : "upload");
-        return;
-      }
-      if (err instanceof AuthRequiredError) {
-        pendingFileAfterAuthRef.current = file;
-        setAuthModalReason("sign in to process more videos.");
-        setAuthModalOpen(true);
-        setScreen(albumResult ? "album" : "upload");
-        return;
-      }
       setUploadError(
         err instanceof Error
           ? err.message
@@ -466,7 +403,6 @@ export function App() {
     if (uploadResult && isProcessing) {
       try {
         await cancelExtraction(uploadResult.job_id);
-        void refreshAccount();
       } catch {
         // Ignore cancel failure
       }
@@ -609,9 +545,6 @@ export function App() {
       <div className="app-shell">
         <Header
           loadingDemo={loadingDemo}
-          user={authUser}
-          credits={credits}
-          devUnlimited={devUnlimited}
           onLogoClick={resetAllWorkflow}
           onHowItWorksClick={() => {
             if (screen !== "upload") {
@@ -625,31 +558,6 @@ export function App() {
           }}
           onPrivacyClick={() => setScreen("privacy")}
           onTryDemoClick={() => void handleTryDemo()}
-          onSignInClick={() => {
-            setAuthModalReason(null);
-            setAuthModalOpen(true);
-          }}
-          onCreditsClick={() => {
-            setPricingSuccessCredits(null);
-            setPricingOpen(true);
-          }}
-          onMyCreditsClick={() => setAccountModalOpen(true)}
-          onSignOutClick={() => {
-            setAuthToken(null);
-            setAuthUser(null);
-            void refreshAccount();
-            showToast("signed out");
-          }}
-          onDeleteAccountClick={() => {
-            void deleteMyAccount()
-              .then(() => {
-                setAuthUser(null);
-                setCredits(0);
-                resetAllWorkflow();
-                showToast("account & videos deleted 🧼");
-              })
-              .catch(() => showToast("could not delete account right now"));
-          }}
         />
 
       <main className="main-stage">
@@ -807,88 +715,6 @@ export function App() {
       </footer>
 
       <FrameModal frame={inspectedFrame} onClose={() => setInspectedFrame(null)} />
-
-      <AuthModal
-        open={authModalOpen}
-        reasonMessage={authModalReason}
-        onClose={() => {
-          setAuthModalOpen(false);
-          pendingFileAfterAuthRef.current = null;
-        }}
-        onAuthenticated={(user) => {
-          setAuthUser(user);
-          setCredits(user.credits);
-          setAuthModalOpen(false);
-          setAuthModalReason(null);
-          showToast(`welcome! u got ${user.credits} credits ⚡`);
-          const pending = pendingFileAfterAuthRef.current;
-          pendingFileAfterAuthRef.current = null;
-          if (pending) {
-            void handlePickAndUpload(pending);
-          }
-        }}
-      />
-
-      <OutOfCreditsModal
-        open={outOfCreditsOpen}
-        onGetMoreCredits={() => {
-          setOutOfCreditsOpen(false);
-          setPricingSuccessCredits(null);
-          setPricingOpen(true);
-        }}
-        onMaybeLater={() => setOutOfCreditsOpen(false)}
-      />
-
-      <PricingModal
-        open={pricingOpen}
-        isSignedIn={authUser !== null}
-        successCreditsAdded={pricingSuccessCredits}
-        onClose={() => {
-          setPricingOpen(false);
-          setPricingSuccessCredits(null);
-        }}
-        onRequireSignIn={() => {
-          setPricingOpen(false);
-          setAuthModalReason("sign in to grab more credits 🔐");
-          setAuthModalOpen(true);
-        }}
-        onCreditsUpdated={(newBal, added) => {
-          setCredits(newBal);
-          if (authUser) setAuthUser({ ...authUser, credits: newBal });
-          setPricingSuccessCredits(added);
-          showToast(`u got ${added} credits ⚡`);
-        }}
-      />
-
-      <AccountModal
-        open={accountModalOpen}
-        user={authUser}
-        isDev={isAdvanced}
-        onClose={() => setAccountModalOpen(false)}
-        onOpenUpgrade={() => {
-          setAccountModalOpen(false);
-          setPricingSuccessCredits(null);
-          setPricingOpen(true);
-        }}
-        onSignOut={() => {
-          setAuthToken(null);
-          setAuthUser(null);
-          setAccountModalOpen(false);
-          void refreshAccount();
-          showToast("signed out");
-        }}
-        onAccountDeleted={() => {
-          setAuthUser(null);
-          setCredits(0);
-          setAccountModalOpen(false);
-          resetAllWorkflow();
-          showToast("account & videos deleted 🧼");
-        }}
-        onCreditsChanged={(newBal) => {
-          setCredits(newBal);
-          if (authUser) setAuthUser({ ...authUser, credits: newBal });
-        }}
-      />
 
       {toastMessage && (
         <div className="toast-pill" role="status" aria-live="polite">

@@ -7,12 +7,11 @@ import json
 import zipfile
 from pathlib import Path
 
-from fastapi import APIRouter, Body, HTTPException, Query, Request, status
+from fastapi import APIRouter, Body, HTTPException, Query, status
 from fastapi.responses import Response
 
 from app.config import ALBUMS_DIR, FRAMES_DIR, JOBS_DIR, ensure_storage_dirs
 from app.schemas import AlbumCreateRequest, AlbumRegenerateRequest, AlbumResponse
-from services.billing import resolve_actor
 from services.scoring import AlbumQuerySpec, query_album_frames
 
 router = APIRouter(tags=["albums"])
@@ -88,10 +87,9 @@ def _load_album_dict(album_id: str) -> dict:
 
 @router.post("/albums", response_model=AlbumResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/api/albums", response_model=AlbumResponse, status_code=status.HTTP_201_CREATED)
-async def create_album(request: Request, payload: AlbumCreateRequest) -> AlbumResponse:
+async def create_album(payload: AlbumCreateRequest) -> AlbumResponse:
     """Create a diverse, sectioned album from cached video analysis + filters."""
     ensure_storage_dirs()
-    resolve_actor(request, require_actor=True)
     job_id = _resolve_job_id(payload.job_id)
 
     spec = AlbumQuerySpec(
@@ -122,13 +120,11 @@ async def create_album(request: Request, payload: AlbumCreateRequest) -> AlbumRe
     status_code=status.HTTP_201_CREATED,
 )
 async def regenerate_album(
-    request: Request,
     album_id: str,
     payload: AlbumRegenerateRequest = Body(default_factory=AlbumRegenerateRequest),
 ) -> AlbumResponse:
     """Regenerate an album with new filters directly from cached video analysis."""
     ensure_storage_dirs()
-    resolve_actor(request, require_actor=True)
     prev = _load_album_dict(album_id)
     prev_spec = prev.get("query_spec") or {}
     provided = payload.model_fields_set
@@ -156,16 +152,14 @@ async def regenerate_album(
 
 @router.get("/albums/{album_id}", response_model=AlbumResponse)
 @router.get("/api/albums/{album_id}", response_model=AlbumResponse)
-async def get_album(request: Request, album_id: str) -> AlbumResponse:
+async def get_album(album_id: str) -> AlbumResponse:
     """Retrieve a previously created curated album."""
-    resolve_actor(request, require_actor=True)
     return AlbumResponse(**_load_album_dict(album_id))
 
 
 @router.get("/albums/{album_id}/download.zip")
 @router.get("/api/albums/{album_id}/download.zip")
 async def download_album_zip(
-    request: Request,
     album_id: str,
     frame_ids: str | None = Query(
         default=None,
@@ -173,7 +167,6 @@ async def download_album_zip(
     ),
 ) -> Response:
     """Bundle curated album frames at original native quality into a downloadable ZIP."""
-    resolve_actor(request, require_actor=True)
     album = _load_album_dict(album_id)
     job_id = album["job_id"]
     job_dir = FRAMES_DIR / job_id

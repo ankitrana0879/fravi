@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -22,9 +24,29 @@ from app.config import (
     ensure_storage_dirs,
 )
 from app.schemas import JobMetadata, UploadResponse
-from services.billing import enforce_client_rate_limit, resolve_actor
 
 router = APIRouter(prefix="/api", tags=["videos"])
+
+_IP_UPLOAD_WINDOW_SECONDS = 3600
+_IP_UPLOAD_MAX_PER_HOUR = 60
+_IP_UPLOAD_LOCK = threading.Lock()
+_IP_UPLOAD_HISTORY: dict[str, list[float]] = {}
+
+
+def _enforce_ip_upload_rate_limit(request: Request) -> None:
+    """Protect server from upload spam with a generous per-IP hourly limit."""
+    ip = (request.client.host if request.client else None) or "unknown"
+    now = time.time()
+    cutoff = now - _IP_UPLOAD_WINDOW_SECONDS
+    with _IP_UPLOAD_LOCK:
+        hits = [ts for ts in _IP_UPLOAD_HISTORY.get(ip, []) if ts >= cutoff]
+        if len(hits) >= _IP_UPLOAD_MAX_PER_HOUR:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many uploads from this IP right now — please try again in a bit.",
+            )
+        hits.append(now)
+        _IP_UPLOAD_HISTORY[ip] = hits
 
 
 def _validate_upload_metadata(file: UploadFile) -> tuple[str, str]:
@@ -65,8 +87,7 @@ def _validate_upload_metadata(file: UploadFile) -> tuple[str, str]:
 async def upload_video(request: Request, file: UploadFile = File(...)) -> UploadResponse:
     """Stream-validate and persist an uploaded video up to 500MB, returning a job ID."""
     ensure_storage_dirs()
-    resolve_actor(request, require_actor=True)
-    enforce_client_rate_limit(request, bucket="upload", max_requests=40, window_seconds=3600)
+    _enforce_ip_upload_rate_limit(request)
     original_name, extension = _validate_upload_metadata(file)
 
     content_length_header = request.headers.get("content-length")

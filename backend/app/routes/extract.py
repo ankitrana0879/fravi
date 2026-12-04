@@ -16,7 +16,7 @@ from typing import Any
 
 import cv2
 import numpy as np
-from fastapi import APIRouter, Body, HTTPException, Request, status
+from fastapi import APIRouter, Body, HTTPException, status
 from fastapi.responses import FileResponse, StreamingResponse
 
 from app.config import (
@@ -25,12 +25,6 @@ from app.config import (
     FRAMES_DIR,
     JOBS_DIR,
     ensure_storage_dirs,
-)
-from services.billing import (
-    charge_for_job_atomically,
-    compute_video_credit_cost,
-    refund_job_credit_atomically,
-    resolve_actor,
 )
 from app.schemas import (
     BodyPoseSchema,
@@ -725,7 +719,6 @@ def _run_extraction_worker(
             error=None,
         )
         _persist_job_progress(job_file, cancelled_state)
-        refund_job_credit_atomically(job_id, reason="cancelled")
         JOB_QUEUE.publish_event(job_id, "cancelled", cancelled_state.model_dump())
 
     except CorruptedVideoError as exc:
@@ -751,7 +744,6 @@ def _run_extraction_worker(
             error=str(exc),
         )
         _persist_job_progress(job_file, corrupt_state)
-        refund_job_credit_atomically(job_id, reason="refund_corrupted_video")
         JOB_QUEUE.publish_event(job_id, "error", corrupt_state.model_dump())
 
     except Exception as exc:
@@ -777,7 +769,6 @@ def _run_extraction_worker(
             error=str(exc),
         )
         _persist_job_progress(job_file, failed_state)
-        refund_job_credit_atomically(job_id, reason="refund_extraction_failed")
         JOB_QUEUE.publish_event(job_id, "error", failed_state.model_dump())
 
 
@@ -813,13 +804,11 @@ def _enqueue_job(
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def start_extraction(
-    request: Request,
     job_id: str,
     payload: ExtractRequest | None = Body(default=None),
 ) -> ExtractionProgressResponse:
     """Enqueue native-resolution extraction & parallel analysis in the background job queue."""
     ensure_storage_dirs()
-    actor = resolve_actor(request, require_actor=True)
     job_file, job = _load_job_or_404(job_id)
 
     video_path = Path(job.stored_path)
@@ -833,28 +822,6 @@ async def start_extraction(
         existing = _PROGRESS_STORE.get(job_id)
         if existing and existing.status in _ACTIVE_STATUSES:
             return existing
-
-    duration_sec: float | None = None
-    try:
-        meta = probe_video(video_path)
-        duration_sec = meta.duration_seconds
-    except Exception:
-        duration_sec = None
-
-    credit_cost = compute_video_credit_cost(duration_sec)
-    ok, charge_msg, remaining = charge_for_job_atomically(
-        job_id=job_id,
-        user_id=actor.user_id,
-        guest_id=actor.guest_id,
-        cost=credit_cost,
-        bypass_dev=actor.is_dev_unlimited,
-    )
-    if not ok:
-        code = "out_of_credits" if actor.user_id else "guest_limit_reached"
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail={"code": code, "message": charge_msg, "credits": remaining},
-        )
 
     options = payload or ExtractRequest(
         sample_fps=DEFAULT_SAMPLE_FPS,
@@ -895,7 +862,6 @@ async def cancel_extraction_job(job_id: str) -> ExtractionProgressResponse:
         }
     )
     _persist_job_progress(job_file, cancelled_state)
-    refund_job_credit_atomically(job_id, reason="cancelled")
     JOB_QUEUE.publish_event(job_id, "cancelled", cancelled_state.model_dump())
     return cancelled_state
 
@@ -1460,14 +1426,11 @@ async def list_pose_library_catalog() -> list[PoseLibraryCatalogItemSchema]:
 
 @router.get("/jobs/{job_id}/frames/{filename}")
 async def get_extracted_frame_file(
-    request: Request,
     job_id: str,
     filename: str,
     download: bool = False,
 ) -> FileResponse:
     """Serve an individual extracted frame image file at native resolution."""
-    if not job_id.startswith("demo"):
-        resolve_actor(request, require_actor=True)
     _load_job_or_404(job_id)
     safe_name = Path(filename).name
     if safe_name != filename or safe_name in {"", ".", ".."}:
@@ -1484,10 +1447,8 @@ async def get_extracted_frame_file(
 
 
 @router.get("/jobs/{job_id}/thumbs/{filename}")
-async def get_frame_thumbnail_file(request: Request, job_id: str, filename: str) -> FileResponse:
+async def get_frame_thumbnail_file(job_id: str, filename: str) -> FileResponse:
     """Serve lightweight grid thumbnail (~600px JPEG), falling back to full-res frame."""
-    if not job_id.startswith("demo"):
-        resolve_actor(request, require_actor=True)
     _load_job_or_404(job_id)
     safe_name = Path(filename).name
     if safe_name != filename or safe_name in {"", ".", ".."}:

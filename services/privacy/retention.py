@@ -50,14 +50,6 @@ PRIVACY_POLICY_CARDS: list[dict[str, str]] = [
         ),
     },
     {
-        "emoji": "👤",
-        "title": "minimal account data only",
-        "body": (
-            "If you sign in, we store only your email, credit balance, and purchase history. "
-            "Your video content is never kept permanently, and deleting your account wipes all account records and active clips immediately."
-        ),
-    },
-    {
         "emoji": "🔞",
         "title": "13+ age requirement",
         "body": (

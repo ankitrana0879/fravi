@@ -19,14 +19,11 @@ from app.config import (
     ensure_storage_dirs,
 )
 from app.routes.albums import router as albums_router
-from app.routes.auth import router as auth_router
-from app.routes.billing import router as billing_router
 from app.routes.demo import router as demo_router
 from app.routes.extract import router as extract_router
 from app.routes.health import router as health_router
 from app.routes.privacy import router as privacy_router
 from app.routes.upload import router as upload_router
-from services.billing import init_billing_db
 from services.privacy import purge_expired_data
 
 
@@ -51,7 +48,6 @@ async def _periodic_retention_sweep() -> None:
 async def lifespan(_: FastAPI):
     """Ensure local storage directories exist, sweep expired files on boot, and schedule 24h cleanup."""
     ensure_storage_dirs()
-    init_billing_db()
     purge_expired_data(
         uploads_dir=UPLOADS_DIR,
         jobs_dir=JOBS_DIR,
@@ -87,8 +83,6 @@ app.add_middleware(
 )
 
 app.include_router(health_router)
-app.include_router(auth_router)
-app.include_router(billing_router)
 app.include_router(upload_router)
 app.include_router(extract_router)
 app.include_router(albums_router)

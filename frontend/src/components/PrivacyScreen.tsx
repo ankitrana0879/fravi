@@ -19,11 +19,6 @@ const FALLBACK_CARDS = [
     body: "Uploaded videos, extracted frames, thumbnails, CLIP caches, and albums automatically self-destruct after 24 hours — or hit 'delete everything now' anytime to wipe every byte instantly.",
   },
   {
-    emoji: "👤",
-    title: "minimal account data only",
-    body: "If you sign in, we store only your email, credit balance, and purchase history. Your video content is never kept permanently, and deleting your account wipes all account records and active clips immediately.",
-  },
-  {
     emoji: "🔞",
     title: "13+ age requirement",
     body: "You must be at least 13 years old (or meet your region's minimum digital consent age) before uploading footage to Fravi.",

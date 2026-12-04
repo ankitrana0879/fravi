@@ -139,12 +139,7 @@ export function VibePickScreen({
             <strong key={msgIdx} className="crossfade-msg">
               {PROCESSING_MESSAGES[msgIdx]}
             </strong>
-            <span className="mono-caption">
-              {progress?.duration_seconds && progress.duration_seconds > 60
-                ? "this video uses 2 credits · "
-                : "this video uses 1 credit · "}
-              {pct}%
-            </span>
+            <span className="mono-caption">{pct}%</span>
           </div>
 
           <div className="progress-track">
