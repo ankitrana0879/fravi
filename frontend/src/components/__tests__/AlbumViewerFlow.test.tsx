@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AlbumViewScreen } from "../AlbumViewScreen";
 import type { AlbumResponse } from "../../api/client";
 
@@ -111,7 +111,7 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
     const dialog = await screen.findByRole("dialog", { name: "Fullscreen photo viewer" });
     expect(dialog.parentElement).toBe(document.body);
     expect(dialog.className).toContain("fs-portal-root");
-    expect(document.body.style.overflow).toBe("hidden");
+    await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
     expect(screen.getByText("1 / 3")).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "ArrowRight" });

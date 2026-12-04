@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import queue
 import threading
 import time
@@ -256,6 +257,14 @@ def _run_extraction_worker(
                 )
             kept_frame_items = [(f.frame_id, Path(f.path)) for f in result.frames]
 
+        is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
+        if is_lightweight and len(kept_frame_items) > 24:
+            kept_frame_items = sorted(
+                kept_frame_items,
+                key=lambda item: assessments[item[0]].quality_score if item[0] in assessments else 50.0,
+                reverse=True,
+            )[:24]
+
         _update_fields(
             status="analyzing_batch",
             progress=65,
@@ -287,7 +296,7 @@ def _run_extraction_worker(
         fire_results: dict[str, dict[str, object]] = {}
         all_clip_embeddings: dict[str, object] = {}
 
-        batch_size = 16
+        batch_size = 4 if is_lightweight else 16
         total_kept = len(kept_frame_items)
 
         for start in range(0, total_kept, batch_size):
@@ -309,7 +318,8 @@ def _run_extraction_worker(
                     logger.warning("[job=%s] thumb fallback frame=%s: %s", job_id, fid, exc)
                 return fid, bgr
 
-            with ThreadPoolExecutor(max_workers=min(8, max(2, len(batch_items)))) as prep_pool:
+            prep_threads = 2 if is_lightweight else min(8, max(2, len(batch_items)))
+            with ThreadPoolExecutor(max_workers=prep_threads) as prep_pool:
                 preloaded_bgrs = dict(prep_pool.map(_prep_frame_and_thumb, batch_items))
 
             def _safe_faces() -> dict[str, Any]:

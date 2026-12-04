@@ -137,7 +137,7 @@ export function VibePickScreen({
 
           <div className="dock-row" style={{ justifyContent: "space-between", width: "100%" }}>
             <strong key={msgIdx} className="crossfade-msg">
-              {PROCESSING_MESSAGES[msgIdx]}
+              {progress?.status === "queued" ? "starting up…" : PROCESSING_MESSAGES[msgIdx]}
             </strong>
             <span className="mono-caption">{pct}%</span>
           </div>

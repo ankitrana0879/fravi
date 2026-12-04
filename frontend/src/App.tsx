@@ -402,8 +402,13 @@ export function App() {
           stopPolling();
           setIsProcessing(false);
         }
-      } catch {
-        // Keep polling briefly on transient network hiccup
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.includes("404")) {
+          stopPolling();
+          setIsProcessing(false);
+          setAlbumError("server restarted — please drop ur video again.");
+        }
       }
     };
     void pollOnce();
@@ -515,8 +520,8 @@ export function App() {
       setScreen("vibe");
 
       const initialProgress = await startExtraction(result.job_id, {
-        sample_fps: 4,
-        image_format: "png",
+        sample_fps: 2,
+        image_format: "jpg",
         include_keyframes: true,
       });
       setExtractionProgress(initialProgress);
