@@ -1,3 +1,11 @@
+FROM node:20-alpine AS frontend-builder
+WORKDIR /frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend ./
+ENV VITE_API_BASE_URL=""
+RUN npm run build
+
 FROM python:3.12-slim
 
 ARG INSTALL_CLIP=0
@@ -39,6 +47,7 @@ RUN if [ "$INSTALL_CLIP" = "1" ]; then \
 
 COPY backend /app/backend
 COPY services /app/services
+COPY --from=frontend-builder /frontend/dist /app/frontend/dist
 
 RUN mkdir -p /app/storage/uploads /app/storage/jobs /app/storage/frames /app/storage/albums
 

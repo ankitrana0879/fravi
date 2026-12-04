@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import (
     ALBUMS_DIR,
@@ -14,6 +17,7 @@ from app.config import (
     CORS_ORIGIN_REGEX,
     FRAMES_DIR,
     JOBS_DIR,
+    PROJECT_ROOT,
     RETENTION_HOURS,
     UPLOADS_DIR,
     ensure_storage_dirs,
@@ -88,3 +92,18 @@ app.include_router(extract_router)
 app.include_router(albums_router)
 app.include_router(privacy_router)
 app.include_router(demo_router)
+
+_FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
+if _FRONTEND_DIST.is_dir():
+    _assets_dir = _FRONTEND_DIST / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="frontend-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa(full_path: str):
+        if full_path.startswith("api/") or full_path == "api" or full_path == "health":
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = _FRONTEND_DIST / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(_FRONTEND_DIST / "index.html")

@@ -176,6 +176,8 @@ export function VibePickScreen({
           <Search size={16} className="launcher-search-icon" />
           <input
             ref={inputRef}
+            id="vibe-query-input"
+            name="vibeQuery"
             type="text"
             className="launcher-input"
             value={customText}
