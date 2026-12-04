@@ -1,10 +1,15 @@
 FROM python:3.12-slim
 
+ARG INSTALL_CLIP=0
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PYTHONPATH=/app/backend:/app \
     FRAVI_STORAGE_DIR=/app/storage \
+    FRAVI_LIGHTWEIGHT_MODE=1 \
+    FRAVI_QUEUE_WORKERS=1 \
+    OMP_NUM_THREADS=1 \
     PORT=8000
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -15,8 +20,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY backend/requirements.txt /app/backend/requirements.txt
-RUN pip install --upgrade pip && pip install -r /app/backend/requirements.txt
+RUN pip install --upgrade pip && \
+    pip install \
+      "fastapi>=0.115.0,<1.0.0" \
+      "uvicorn[standard]>=0.32.0,<1.0.0" \
+      "python-multipart>=0.0.12" \
+      "pydantic>=2.9.0,<3.0.0" \
+      "numpy>=2.0.0" \
+      "opencv-python-headless>=4.10.0" \
+      "mediapipe>=1.0.0" \
+      "pillow>=10.0.0" \
+      "httpx>=0.27.0"
+
+RUN if [ "$INSTALL_CLIP" = "1" ]; then \
+      pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+        "torch>=2.6.0" "open-clip-torch>=3.0.0"; \
+    fi
 
 COPY backend /app/backend
 COPY services /app/services

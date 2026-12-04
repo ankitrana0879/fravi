@@ -9,10 +9,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
-import torch
-import torch.nn as nn
 from PIL import Image
 
 from services.queue.job_queue import JobCancelledError
@@ -27,11 +25,17 @@ _DEFAULT_LAION_HEAD_PATH = (
 )
 
 _MODEL_LOCK = threading.Lock()
-_CACHED_BUNDLE: tuple[object, object, nn.Linear, torch.device] | None = None
+_CACHED_BUNDLE: tuple[object, object, Any, Any] | None = None
 
 
-def get_compute_device() -> torch.device:
+def _is_lightweight_mode() -> bool:
+    return os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
+
+
+def get_compute_device() -> Any:
     """Auto-select CUDA GPU, Apple Silicon MPS, or multi-threaded CPU."""
+    import torch
+
     if torch.cuda.is_available():
         return torch.device("cuda")
     mps_backend = getattr(torch.backends, "mps", None)
@@ -42,15 +46,22 @@ def get_compute_device() -> torch.device:
 
 def get_device_label() -> str:
     """Human-readable compute device label for progress telemetry."""
-    dev = get_compute_device()
-    if dev.type == "cuda":
-        try:
-            return f"GPU ({torch.cuda.get_device_name(0)})"
-        except Exception:
-            return "GPU (CUDA)"
-    if dev.type == "mps":
-        return "GPU (MPS)"
-    return f"CPU ({os.cpu_count() or 4} threads)"
+    if _is_lightweight_mode():
+        return f"CPU-Lite ({os.cpu_count() or 1} threads)"
+    try:
+        import torch
+
+        dev = get_compute_device()
+        if dev.type == "cuda":
+            try:
+                return f"GPU ({torch.cuda.get_device_name(0)})"
+            except Exception:
+                return "GPU (CUDA)"
+        if dev.type == "mps":
+            return "GPU (MPS)"
+    except Exception:
+        pass
+    return f"CPU ({os.cpu_count() or 1} threads)"
 
 
 @dataclass(frozen=True)
@@ -72,7 +83,7 @@ def ensure_laion_head_weights(weights_path: Path = _DEFAULT_LAION_HEAD_PATH) -> 
     return weights_path
 
 
-def _load_clip_laion_bundle() -> tuple[object, object, nn.Linear, torch.device]:
+def _load_clip_laion_bundle() -> tuple[object, object, Any, Any]:
     global _CACHED_BUNDLE
     if _CACHED_BUNDLE is not None:
         return _CACHED_BUNDLE
@@ -82,6 +93,8 @@ def _load_clip_laion_bundle() -> tuple[object, object, nn.Linear, torch.device]:
             return _CACHED_BUNDLE
 
         import open_clip
+        import torch
+        import torch.nn as nn
 
         device = get_compute_device()
         head_path = ensure_laion_head_weights()
@@ -128,8 +141,20 @@ def score_frames_laion_aesthetic(
         return {}
     if cancel_event and cancel_event.is_set():
         raise JobCancelledError("Cancelled before CLIP aesthetic scoring.")
+    if _is_lightweight_mode():
+        return {
+            fid: LaionAestheticResult(
+                score_0_100=50.0,
+                raw_score=5.25,
+                model_name="LAION-AI/sa_0_4_vit_b_32_linear (lightweight)",
+                available=False,
+            )
+            for fid, _ in frame_items
+        }
 
     try:
+        import torch
+
         clip_model, preprocess, head, device = _load_clip_laion_bundle()
     except Exception:
         return {
@@ -240,7 +265,10 @@ def score_frames_laion_aesthetic(
 
 def encode_clip_text(texts: list[str]):
     """Encode text prompts into L2-normalized CLIP ViT-B-32 embeddings."""
+    if _is_lightweight_mode():
+        raise RuntimeError("CLIP disabled in lightweight mode")
     import open_clip
+    import torch
 
     clip_model, _, _, device = _load_clip_laion_bundle()
     tokens = open_clip.tokenize(texts).to(device)

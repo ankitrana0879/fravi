@@ -15,5 +15,9 @@ services:
         value: "90.0"
       - key: FRAVI_QUEUE_WORKERS
         value: "1"
+      - key: FRAVI_LIGHTWEIGHT_MODE
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
       - key: FRAVI_CORS_ORIGIN_REGEX
         value: "https://.*\\.vercel\\.app"
