@@ -39,6 +39,8 @@ input,
 select,
 a {
   font-family: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Warm Scrollbar */
@@ -76,6 +78,15 @@ a {
 
 .aurora-backdrop--dim .aurora-blades {
   opacity: 0.45;
+}
+
+.aurora-paused .aurora-blade {
+  animation-play-state: paused !important;
+}
+
+.low-end-device .aurora-blade {
+  animation: none !important;
+  filter: blur(48px);
 }
 
 .aurora-blades {
@@ -216,10 +227,12 @@ a {
 .app-shell {
   position: relative;
   z-index: 1;
+  min-height: 100vh;
   min-height: 100dvh;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 16px 24px 24px;
+  padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
 }
@@ -304,7 +317,8 @@ a {
 .pill-nav-link {
   background: transparent;
   border: none;
-  padding: 4px 6px;
+  min-height: 44px;
+  padding: 8px 10px;
   color: var(--text-muted);
   font-size: 14px;
   font-weight: 500;
@@ -536,6 +550,7 @@ a {
   flex-direction: column;
   align-items: center;
   text-align: center;
+  min-height: calc(100vh - 104px);
   min-height: calc(100dvh - 104px);
   justify-content: space-between;
   padding: 10px 0 8px;
@@ -661,7 +676,7 @@ a {
   background: transparent;
   border: none;
   color: #ffffff;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 400;
   caret-color: var(--aurora-amber);
   min-width: 0;
@@ -1160,10 +1175,16 @@ button.launcher-row:hover {
   animation: cardPopIn 0.4s var(--ease-spring) backwards;
 }
 
-.masonry-photo-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--border-warm-active);
-  box-shadow: var(--shadow-card-hover);
+@media (hover: hover) {
+  .masonry-photo-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--border-warm-active);
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+.masonry-photo-card:active {
+  transform: scale(0.985);
 }
 
 @keyframes cardPopIn {
@@ -1277,8 +1298,10 @@ button.launcher-row:hover {
 }
 
 .icon-action-btn {
-  width: 36px;
-  height: 36px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
   pointer-events: auto;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-hairline-strong);
@@ -1329,6 +1352,7 @@ button.launcher-row:hover {
   inset: 0;
   z-index: 9999;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   background: rgba(7, 8, 10, 0.94);
   backdrop-filter: blur(20px);
@@ -1337,6 +1361,7 @@ button.launcher-row:hover {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  overscroll-behavior: contain;
   user-select: none;
   touch-action: none;
   animation: fsPortalFadeIn 0.18s ease-out;
@@ -1484,8 +1509,10 @@ button.launcher-row:hover {
 
 .fs-icon-circle,
 .fs-close-btn {
-  width: 40px;
-  height: 40px;
+  min-width: 48px;
+  min-height: 48px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
@@ -1888,8 +1915,18 @@ button.launcher-row:hover {
 }
 
 /* ==========================================================================
-   RESPONSIVE BREAKPOINTS (Tablet & Mobile <= 640px)
+   RESPONSIVE BREAKPOINTS (4K/Ultrawide, Tablet & Mobile <= 640px)
    ========================================================================== */
+
+@media (min-width: 1920px) {
+  .app-shell {
+    max-width: 1380px;
+  }
+
+  .masonry-photos-grid {
+    column-count: 5;
+  }
+}
 
 @media (max-width: 1024px) {
   .masonry-photos-grid {
@@ -1917,11 +1954,18 @@ button.launcher-row:hover {
     min-width: 100%;
     grid-template-columns: auto auto;
     justify-content: space-between;
-    padding: 7px 8px 7px 14px;
+    gap: 10px;
+    padding: 7px 8px 7px 12px;
   }
 
   .pill-nav-links {
     display: none;
+  }
+
+  .pill-nav-demo,
+  .icon-action-btn {
+    min-height: 48px;
+    min-width: 48px;
   }
 
   .hero-stage {

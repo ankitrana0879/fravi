@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import { Bug, Download, GitCompareArrows, Heart, Loader2, Trash2 } from "lucide-react";
 import {
   getAlbumZipUrl,
@@ -9,9 +9,12 @@ import {
   type FrameMetadata,
   type JobFramesResponse,
 } from "../api/client";
-import { FullscreenViewer } from "./FullscreenViewer";
 import { JudgeStatsPanel } from "./JudgeStatsPanel";
 import { getVibeCopy, SECTION_LABELS_BY_KEY } from "../vibeConfig";
+
+const FullscreenViewer = lazy(() =>
+  import("./FullscreenViewer").then((m) => ({ default: m.FullscreenViewer }))
+);
 
 type DebugFilter = "all" | "kept" | "discarded";
 
@@ -60,6 +63,7 @@ export function AlbumViewScreen({
   const [burstingHeartId, setBurstingHeartId] = useState<string | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState<number>(60);
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [zipProgress, setZipProgress] = useState(0);
   const [compareMode, setCompareMode] = useState(false);
@@ -391,7 +395,7 @@ export function AlbumViewScreen({
 
       {/* Responsive Masonry Photo Grid (original aspect ratios, zero cropping) */}
       <div className="masonry-photos-grid">
-        {displayedFrames.map((rf, idx) => {
+        {displayedFrames.slice(0, visibleLimit).map((rf, idx) => {
           const isLiked = favoriteIds.has(rf.frame_id);
           const isLoaded = loadedIds.has(rf.frame_id);
           const isCompared = compareIds.includes(rf.frame_id);
@@ -423,6 +427,7 @@ export function AlbumViewScreen({
                 src={rf.thumbnail_url || rf.url}
                 alt={`Photo ${idx + 1}`}
                 loading="lazy"
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                 onLoad={() => markLoaded(rf.frame_id)}
                 onError={(e) => {
                   if (e.currentTarget.src !== rf.url) {
@@ -489,6 +494,18 @@ export function AlbumViewScreen({
         })}
       </div>
 
+      {displayedFrames.length > visibleLimit && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 8 }}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setVisibleLimit((n) => n + 60)}
+          >
+            show more photos ({displayedFrames.length - visibleLimit} left)
+          </button>
+        </div>
+      )}
+
       {/* Advanced / ?dev=1 Telemetry & Debug */}
       {isAdvanced && framesResult && (
         <div className="filter-workspace">
@@ -553,26 +570,28 @@ export function AlbumViewScreen({
         </div>
       )}
 
-      <FullscreenViewer
-        jobId={albumResult.job_id}
-        albumFrames={displayedFrames}
-        currentIndex={viewerIndex}
-        originRect={originRect}
-        framesById={framesById}
-        favoriteIds={favoriteIds}
-        isAdvanced={isAdvanced}
-        onClose={() => setViewerIndex(null)}
-        onChangeIndex={(nextIdx) => {
-          const nextFrame = displayedFrames[nextIdx];
-          if (nextFrame) {
-            const el = cardImgRefs.current.get(nextFrame.frame_id);
-            setOriginRect(el ? el.getBoundingClientRect() : null);
-          }
-          setViewerIndex(nextIdx);
-        }}
-        onToggleFavorite={toggleFavorite}
-        onNotifyToast={onNotifyToast}
-      />
+      <Suspense fallback={null}>
+        <FullscreenViewer
+          jobId={albumResult.job_id}
+          albumFrames={displayedFrames}
+          currentIndex={viewerIndex}
+          originRect={originRect}
+          framesById={framesById}
+          favoriteIds={favoriteIds}
+          isAdvanced={isAdvanced}
+          onClose={() => setViewerIndex(null)}
+          onChangeIndex={(nextIdx) => {
+            const nextFrame = displayedFrames[nextIdx];
+            if (nextFrame) {
+              const el = cardImgRefs.current.get(nextFrame.frame_id);
+              setOriginRect(el ? el.getBoundingClientRect() : null);
+            }
+            setViewerIndex(nextIdx);
+          }}
+          onToggleFavorite={toggleFavorite}
+          onNotifyToast={onNotifyToast}
+        />
+      </Suspense>
     </section>
   );
 }

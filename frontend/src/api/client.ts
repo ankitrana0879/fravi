@@ -648,7 +648,7 @@ export async function fetchHealth(): Promise<HealthResponse> {
   return res.json() as Promise<HealthResponse>;
 }
 
-export function uploadVideo(
+function _uploadVideoOnce(
   file: File,
   onProgress: (percent: number) => void,
   signal?: AbortSignal,
@@ -741,6 +741,30 @@ export function uploadVideo(
 
     xhr.send(formData);
   });
+}
+
+export async function uploadVideo(
+  file: File,
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal,
+  onSlowConnection?: (isSlow: boolean) => void
+): Promise<UploadResponse> {
+  const maxAttempts = 3;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await _uploadVideoOnce(file, onProgress, signal, onSlowConnection);
+    } catch (err) {
+      lastError = err;
+      if (err instanceof DOMException && err.name === "AbortError") throw err;
+      const msg = err instanceof Error ? err.message : "";
+      const isClientReject =
+        msg.includes("Unsupported") || msg.includes("exceeds") || msg.includes("400") || msg.includes("413");
+      if (isClientReject || attempt === maxAttempts) throw err;
+      await new Promise((r) => window.setTimeout(r, attempt * 900));
+    }
+  }
+  throw lastError;
 }
 
 export async function startExtraction(
@@ -1140,6 +1164,9 @@ export interface AlbumResponse {
 }
 
 export async function createAlbum(payload: AlbumCreateRequest): Promise<AlbumResponse> {
+  if (payload.job_id === "demo_standalone") {
+    return _buildStandaloneAlbum(payload);
+  }
   const res = await fetch(resolveApiUrl("/api/albums"), {
     method: "POST",
     headers: {
@@ -1175,7 +1202,18 @@ export async function regenerateAlbum(
   return normalizeAlbumUrls((await res.json()) as AlbumResponse);
 }
 
+export async function fetchAlbumById(albumId: string): Promise<AlbumResponse> {
+  const res = await fetch(resolveApiUrl(`/api/albums/${encodeURIComponent(albumId)}`), {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) {
+    throw new Error(`Album lookup failed (${res.status})`);
+  }
+  return normalizeAlbumUrls((await res.json()) as AlbumResponse);
+}
+
 export function getOriginalFrameDownloadUrl(frameUrl: string): string {
+  if (frameUrl.startsWith("data:") || frameUrl.startsWith("blob:")) return frameUrl;
   const full = resolveApiUrl(frameUrl);
   return full.includes("?") ? `${full}&download=1` : `${full}?download=1`;
 }
@@ -1263,18 +1301,183 @@ export interface DemoLoadResponse {
   album: AlbumResponse;
 }
 
-export async function loadDemoExperience(): Promise<DemoLoadResponse> {
-  const res = await fetch(resolveApiUrl("/api/demo/load"), {
-    method: "POST",
-    headers: { Accept: "application/json" },
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to load demo clip (${res.status})`);
-  }
-  const data = (await res.json()) as DemoLoadResponse;
+function _makeDemoSvgUrl(idx: number, accentA: string, accentB: string, label: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0d0e13"/><stop offset="55%" stop-color="${accentA}" stop-opacity="0.55"/><stop offset="100%" stop-color="${accentB}" stop-opacity="0.72"/></linearGradient><radialGradient id="s" cx="50%" cy="38%" r="48%"><stop offset="0%" stop-color="#fff3e0" stop-opacity="0.34"/><stop offset="100%" stop-color="#07080a" stop-opacity="0"/></radialGradient></defs><rect width="900" height="1200" fill="#07080a"/><rect width="900" height="1200" fill="url(#g)"/><circle cx="450" cy="430" r="360" fill="url(#s)"/><ellipse cx="450" cy="400" rx="115" ry="145" fill="#181920" stroke="#ffb347" stroke-opacity="0.35" stroke-width="3"/><path d="M235 1040c25-210 115-315 215-315s190 105 215 315z" fill="#15161c" stroke="#ff6b4a" stroke-opacity="0.35" stroke-width="3"/><text x="450" y="1125" text-anchor="middle" fill="#ffffff" fill-opacity="0.65" font-family="Inter,sans-serif" font-size="28">${label} · #${idx + 1}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+const _DEMO_SPECS = [
+  { id: "d1", label: "Golden Hour", a: "#ffb347", b: "#ff6b4a", tags: ["smiling", "eyes_open", "looking_at_camera", "soft_smile"], score: 94 },
+  { id: "d2", label: "Crimson Editorial", a: "#ff6b4a", b: "#ff2f3a", tags: ["eyes_open", "jawline", "side_profile"], score: 92 },
+  { id: "d3", label: "Studio Candid", a: "#ffb347", b: "#ff2f3a", tags: ["smiling", "eyes_open", "looking_away", "candid"], score: 90 },
+  { id: "d4", label: "Gym Flex", a: "#ff2f3a", b: "#ffb347", tags: ["eyes_open", "flexed_arms", "arms_up"], score: 89 },
+  { id: "d5", label: "Soft Glow", a: "#ffb347", b: "#ff6b4a", tags: ["smiling", "eyes_open", "looking_at_camera", "soft_smile"], score: 88 },
+  { id: "d6", label: "Sharp Profile", a: "#ff6b4a", b: "#ff2f3a", tags: ["eyes_open", "jawline", "three_quarter"], score: 87 },
+  { id: "d7", label: "Moody Portrait", a: "#ff2f3a", b: "#1e1f26", tags: ["eyes_open", "dark", "looking_at_camera"], score: 85 },
+  { id: "d8", label: "Warm Laugh", a: "#ffb347", b: "#ff6b4a", tags: ["smiling", "eyes_open", "laughing", "candid"], score: 84 },
+  { id: "d9", label: "Clean Frame", a: "#ff6b4a", b: "#ffb347", tags: ["eyes_open", "looking_at_camera"], score: 82 },
+  { id: "d10", label: "Final Take", a: "#ff2f3a", b: "#ffb347", tags: ["smiling", "eyes_open", "soft_smile"], score: 80 },
+];
+
+function _buildStandaloneAlbum(payload: AlbumCreateRequest): AlbumResponse {
+  const txt = (payload.custom_text || "").toLowerCase();
+  const parsedRules: Array<{ rule_id: string; label: string; source_phrase: string }> = [];
+  if (txt.includes("eyes open")) parsedRules.push({ rule_id: "eyes_open", label: "eyes open", source_phrase: "eyes open" });
+  if (txt.includes("smil")) parsedRules.push({ rule_id: "smiling", label: "smiling", source_phrase: "smiling" });
+  if (txt.includes("looking at camera")) parsedRules.push({ rule_id: "looking_at_camera", label: "looking at camera", source_phrase: "looking at camera" });
+  if (txt.includes("dark")) parsedRules.push({ rule_id: "dark", label: "dark / moody", source_phrase: "dark" });
+  if (txt.includes("arms up")) parsedRules.push({ rule_id: "arms_up", label: "arms up", source_phrase: "arms up" });
+
+  const scored = _DEMO_SPECS.map((d, i) => {
+    const url = _makeDemoSvgUrl(i, d.a, d.b, d.label);
+    const ruleHits = parsedRules.filter((r) => d.tags.includes(r.rule_id)).length;
+    const poseHits = payload.poses.filter((p) => d.tags.some((t) => p.includes(t) || t.includes(p))).length;
+    const boost = ruleHits * 25 + poseHits * 10 + (payload.min_jawline_score && d.tags.includes("jawline") ? 18 : 0);
+    return { d, url, finalScore: d.score + boost, idx: i };
+  }).sort((a, b) => b.finalScore - a.finalScore);
+
+  const ranked_frames: AlbumRankedFrame[] = scored.map((entry, rankIdx) => ({
+    frame_id: entry.d.id,
+    filename: `demo_${entry.d.id}.svg`,
+    url: entry.url,
+    thumbnail_url: entry.url,
+    timestamp_seconds: entry.idx * 0.8,
+    rank: rankIdx + 1,
+    album_score: entry.finalScore,
+    selected_filter_score: entry.finalScore,
+    overall_fire_score: entry.d.score,
+    matched_filters: parsedRules.map((r) => r.label),
+    all_tags: entry.d.tags,
+    vibe_score: null,
+    diversity_cluster_id: entry.d.id,
+    section_keys: ["top_picks"],
+    eyes_open: true,
+    left_eye_openness: 0.88,
+    right_eye_openness: 0.87,
+  }));
+
   return {
-    ...data,
-    frames: { ...data.frames, frames: data.frames.frames.map(normalizeFrameUrls) },
-    album: normalizeAlbumUrls(data.album),
+    album_id: "alb_demo_standalone",
+    job_id: "demo_standalone",
+    title: payload.album_title || "Demo Album",
+    match_mode: "OR",
+    status: "ok",
+    total_matches: ranked_frames.length,
+    returned_count: ranked_frames.length,
+    truncated: false,
+    conflicts: [],
+    empty_message: null,
+    relax_suggestions: [],
+    vibe_summary: null,
+    enforce_diversity: true,
+    diversity_clusters_represented: ranked_frames.length,
+    diversity_suppressed_count: 0,
+    used_cached_analysis: true,
+    regenerated_from_album_id: null,
+    fallback_tier: 1,
+    fallback_message: null,
+    parsed_rules: parsedRules,
+    unmeasured_text_note: null,
+    sections: [
+      { key: "top_picks", title: "Top picks", emoji: "🔥", subtitle: "Best demo frames", frame_count: ranked_frames.length, frames: ranked_frames },
+    ],
+    ranked_frames,
+    created_at: new Date().toISOString(),
   };
+}
+
+function _buildStandaloneDemo(): DemoLoadResponse {
+  const album = _buildStandaloneAlbum({
+    job_id: "demo_standalone",
+    poses: [],
+    expressions: [],
+    match_mode: "OR",
+    limit: 12,
+  });
+  return {
+    upload: {
+      job_id: "demo_standalone",
+      filename: "demo_showcase.mp4",
+      stored_filename: "demo_showcase.mp4",
+      format: "mp4",
+      size_bytes: 1240000,
+      content_type: "video/mp4",
+      status: "uploaded",
+      message: "Demo ready",
+      created_at: new Date().toISOString(),
+    },
+    progress: {
+      job_id: "demo_standalone",
+      status: "completed",
+      progress: 100,
+      message: "done!",
+      frames_extracted: 10,
+      fps_frame_count: 10,
+      keyframe_count: 2,
+      kept_frames: 10,
+      discarded_frames: 0,
+      discard_breakdown: {},
+      average_kept_score: 88,
+      faces_detected_frames: 10,
+      no_face_frames: 0,
+      poses_detected_frames: 10,
+      average_expression_appeal: 90,
+      average_jawline_score: 84,
+      sample_fps: 4,
+      image_format: "png",
+      video_resolution: { width: 900, height: 1200 },
+      duration_seconds: 8,
+      resolution_verified: true,
+      error: null,
+    },
+    frames: {
+      job_id: "demo_standalone",
+      total_frames: 10,
+      kept_frames: 10,
+      discarded_frames: 0,
+      discard_breakdown: {},
+      cluster_count: 10,
+      average_kept_score: 88,
+      faces_detected_frames: 10,
+      no_face_frames: 0,
+      poses_detected_frames: 10,
+      pose_tag_counts: {},
+      hands_detected_frames: 2,
+      gesture_tag_counts: {},
+      upper_body_tag_counts: {},
+      gym_fit_tag_counts: {},
+      pose_library_tag_counts: {},
+      average_expression_appeal: 90,
+      average_jawline_score: 84,
+      average_fire_score: 88,
+      fire_weights: DEFAULT_FIRE_WEIGHTS,
+      fps_frame_count: 10,
+      keyframe_count: 2,
+      resolution_verified: true,
+      video_resolution: { width: 900, height: 1200 },
+      frames: [],
+    },
+    album,
+  };
+}
+
+export async function loadDemoExperience(): Promise<DemoLoadResponse> {
+  try {
+    const res = await fetch(resolveApiUrl("/api/demo/load"), {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    const ct = res.headers.get("content-type") || "";
+    if (!res.ok || !ct.includes("application/json")) {
+      return _buildStandaloneDemo();
+    }
+    const data = (await res.json()) as DemoLoadResponse;
+    return {
+      ...data,
+      frames: { ...data.frames, frames: data.frames.frames.map(normalizeFrameUrls) },
+      album: normalizeAlbumUrls(data.album),
+    };
+  } catch {
+    return _buildStandaloneDemo();
+  }
 }

@@ -93,7 +93,7 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
     document.body.style.overflow = "";
   });
 
-  it("opens portal viewer on grid card click, fits viewport CSS, navigates, and closes on Esc", () => {
+  it("opens portal viewer on grid card click, fits viewport CSS, navigates, and closes on Esc", async () => {
     const onNotifyToast = vi.fn();
     render(
       <AlbumViewScreen
@@ -108,7 +108,7 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
     const firstCard = screen.getByRole("button", { name: "View photo 1 full size" });
     fireEvent.click(firstCard);
 
-    const dialog = screen.getByRole("dialog", { name: "Fullscreen photo viewer" });
+    const dialog = await screen.findByRole("dialog", { name: "Fullscreen photo viewer" });
     expect(dialog.parentElement).toBe(document.body);
     expect(dialog.className).toContain("fs-portal-root");
     expect(document.body.style.overflow).toBe("hidden");
@@ -122,7 +122,7 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
     expect(document.body.style.overflow).toBe("");
   });
 
-  it("supports keyboard Enter/Space on card, keeps heart/download isolated, and handles 20 rapid toggles", () => {
+  it("supports keyboard Enter/Space on card, keeps heart/download isolated, and handles 20 rapid toggles", async () => {
     render(
       <AlbumViewScreen
         albumResult={MOCK_ALBUM}
@@ -142,13 +142,13 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
 
     const lastCard = screen.getByRole("button", { name: "View photo 3 full size" });
     fireEvent.keyDown(lastCard, { key: "Enter" });
-    expect(screen.getByText("3 / 3")).toBeTruthy();
+    expect(await screen.findByText("3 / 3")).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
 
     const card = screen.getByRole("button", { name: "View photo 1 full size" });
     for (let i = 0; i < 20; i += 1) {
       fireEvent.click(card);
-      expect(screen.getByRole("dialog", { name: "Fullscreen photo viewer" })).toBeTruthy();
+      expect(await screen.findByRole("dialog", { name: "Fullscreen photo viewer" })).toBeTruthy();
       expect(document.body.style.overflow).toBe("hidden");
       fireEvent.keyDown(window, { key: "Escape" });
       expect(screen.queryByRole("dialog", { name: "Fullscreen photo viewer" })).toBeNull();
@@ -156,7 +156,7 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
     }
   });
 
-  it("shows thumbnail and retry pill if full-res image errors, and CSS defines portal + pointer-events rules", () => {
+  it("shows thumbnail and retry pill if full-res image errors, and CSS defines portal + pointer-events rules", async () => {
     render(
       <AlbumViewScreen
         albumResult={MOCK_ALBUM}
@@ -167,7 +167,7 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "View photo 1 full size" }));
-    const fullImg = screen.getByAltText("Photo 1 of 3");
+    const fullImg = await screen.findByAltText("Photo 1 of 3");
     fireEvent.error(fullImg);
 
     expect(screen.getByRole("button", { name: "tap to retry full-res" })).toBeTruthy();

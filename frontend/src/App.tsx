@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_FIRE_WEIGHTS,
   cancelExtraction,
   createAlbum,
+  fetchAlbumById,
   fetchExtractionProgress,
   fetchJobFrames,
   fetchPoseLibrary,
@@ -26,16 +27,35 @@ import {
   type VibeSearchResponse,
 } from "./api/client";
 import { AlbumViewScreen } from "./components/AlbumViewScreen";
-import { FilterSelectScreen } from "./components/FilterSelectScreen";
-import { FrameModal } from "./components/FrameModal";
 import { Header } from "./components/Header";
-import { PrivacyScreen } from "./components/PrivacyScreen";
 import { UploadScreen } from "./components/UploadScreen";
 import {
   SIMPLE_VIBE_OPTIONS,
   VibePickScreen,
   type SimpleVibeOption,
 } from "./components/VibePickScreen";
+
+const FilterSelectScreen = lazy(() =>
+  import("./components/FilterSelectScreen").then((m) => ({ default: m.FilterSelectScreen }))
+);
+const FrameModal = lazy(() =>
+  import("./components/FrameModal").then((m) => ({ default: m.FrameModal }))
+);
+const PrivacyScreen = lazy(() =>
+  import("./components/PrivacyScreen").then((m) => ({ default: m.PrivacyScreen }))
+);
+
+const SESSION_RECOVERY_KEY = "fravi_active_session_v1";
+
+function detectLowEndDevice(): boolean {
+  try {
+    const cores = navigator.hardwareConcurrency ?? 8;
+    const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
+    return cores <= 4 || mem <= 4;
+  } catch {
+    return false;
+  }
+}
 
 type Screen = "upload" | "vibe" | "album" | "privacy" | "more_options";
 
@@ -53,8 +73,21 @@ export function App() {
   const eventSourceRef = useRef<EventSource | null>(null);
   const pendingAutoOpenRef = useRef<boolean>(false);
 
-  const [screen, setScreen] = useState<Screen>("upload");
+  const [screen, setScreenState] = useState<Screen>("upload");
   const [isAdvanced, setIsAdvanced] = useState<boolean>(hasDevQueryFlag);
+  const [isTabHidden, setIsTabHidden] = useState<boolean>(false);
+  const [isLowEndDevice] = useState<boolean>(detectLowEndDevice);
+
+  const setScreen = (next: Screen, pushHistory = true) => {
+    setScreenState(next);
+    if (pushHistory && typeof window !== "undefined" && window.history?.pushState) {
+      try {
+        window.history.pushState({ fraviScreen: next }, "");
+      } catch {
+        // Ignore history restriction
+      }
+    }
+  };
 
   const [poseLibraryCatalog, setPoseLibraryCatalog] = useState<PoseLibraryCatalogItem[]>([]);
   const [ageGateAccepted, setAgeGateAccepted] = useState<boolean>(true);
@@ -126,6 +159,94 @@ export function App() {
       eventSourceRef.current = null;
     }
   };
+
+  useEffect(() => {
+    const onPopState = (ev: PopStateEvent) => {
+      const targetScreen = (ev.state as { fraviScreen?: Screen } | null)?.fraviScreen;
+      if (targetScreen) {
+        setScreenState(targetScreen);
+      } else {
+        setScreenState("upload");
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Restore job/album on page refresh while the job still exists
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(SESSION_RECOVERY_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        jobId?: string;
+        albumId?: string;
+        selectedVibeId?: string;
+        vibeQuery?: string;
+      };
+      if (saved.selectedVibeId) setSelectedVibeId(saved.selectedVibeId);
+      if (saved.vibeQuery) setVibeQuery(saved.vibeQuery);
+      if (saved.albumId) {
+        void fetchAlbumById(saved.albumId)
+          .then((alb) => {
+            setAlbumResult(alb);
+            setScreenState("album");
+          })
+          .catch(() => window.sessionStorage.removeItem(SESSION_RECOVERY_KEY));
+      } else if (saved.jobId) {
+        void fetchJobFrames(saved.jobId)
+          .then((frames) => {
+            setFramesResult(frames);
+            setScreenState("vibe");
+          })
+          .catch(() => window.sessionStorage.removeItem(SESSION_RECOVERY_KEY));
+      }
+    } catch {
+      // Ignore invalid sessionStorage
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (albumResult || uploadResult) {
+        window.sessionStorage.setItem(
+          SESSION_RECOVERY_KEY,
+          JSON.stringify({
+            jobId: uploadResult?.job_id ?? albumResult?.job_id,
+            albumId: albumResult?.album_id,
+            selectedVibeId,
+            vibeQuery,
+          })
+        );
+      }
+    } catch {
+      // Ignore storage quota
+    }
+  }, [albumResult, selectedVibeId, uploadResult, vibeQuery]);
+
+  // Pause aurora when tab is hidden & reconnect/check progress when returning from phone sleep
+  useEffect(() => {
+    const onVisChange = () => {
+      const hidden = document.visibilityState === "hidden";
+      setIsTabHidden(hidden);
+      if (!hidden && isProcessing && uploadResult) {
+        void fetchExtractionProgress(uploadResult.job_id)
+          .then((prog) => {
+            setExtractionProgress(prog);
+            if (prog.status === "completed") {
+              void handleJobCompleted(uploadResult.job_id);
+            } else if (prog.status === "running" || prog.status === "queued") {
+              if (!eventSourceRef.current) {
+                beginExtractionStream(uploadResult.job_id);
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => document.removeEventListener("visibilitychange", onVisChange);
+  });
 
   useEffect(() => {
     let active = true;
@@ -529,7 +650,9 @@ export function App() {
     <>
       {/* Fixed Living Warm Aurora Background (pure CSS @keyframes, 0% full bloom) */}
       <div
-        className={`aurora-backdrop ${screen === "album" ? "aurora-backdrop--dim" : ""}`}
+        className={`aurora-backdrop ${screen === "album" ? "aurora-backdrop--dim" : ""} ${
+          isTabHidden ? "aurora-paused" : ""
+        } ${isLowEndDevice ? "low-end-device" : ""}`}
         aria-hidden="true"
       >
         <div className="aurora-blades">
@@ -627,7 +750,8 @@ export function App() {
         )}
 
         {screen === "more_options" && framesResult && (
-          <FilterSelectScreen
+          <Suspense fallback={null}>
+            <FilterSelectScreen
             framesResult={framesResult}
             poseLibraryCatalog={poseLibraryCatalog}
             selectedPoses={selectedPoses}
@@ -684,17 +808,20 @@ export function App() {
             onInspectFrame={(frame) => setInspectedFrame(frame)}
             onUploadAnother={resetAllWorkflow}
           />
+          </Suspense>
         )}
 
         {screen === "privacy" && (
-          <PrivacyScreen
-            ageGateAccepted={ageGateAccepted}
-            purging={purging}
-            purgeFeedback={purgeFeedback}
-            onToggleAgeGate={setAgeGateAccepted}
-            onDeleteEverythingNow={() => void handleDeleteEverythingNow()}
-            onBackToUpload={() => setScreen(albumResult ? "album" : "upload")}
-          />
+          <Suspense fallback={null}>
+            <PrivacyScreen
+              ageGateAccepted={ageGateAccepted}
+              purging={purging}
+              purgeFeedback={purgeFeedback}
+              onToggleAgeGate={setAgeGateAccepted}
+              onDeleteEverythingNow={() => void handleDeleteEverythingNow()}
+              onBackToUpload={() => setScreen(albumResult ? "album" : "upload")}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -714,7 +841,9 @@ export function App() {
         </div>
       </footer>
 
-      <FrameModal frame={inspectedFrame} onClose={() => setInspectedFrame(null)} />
+      <Suspense fallback={null}>
+        <FrameModal frame={inspectedFrame} onClose={() => setInspectedFrame(null)} />
+      </Suspense>
 
       {toastMessage && (
         <div className="toast-pill" role="status" aria-live="polite">
