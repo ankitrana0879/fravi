@@ -979,6 +979,8 @@ button.launcher-row:hover {
 }
 
 .film-frame-slot {
+  position: relative;
+  overflow: hidden;
   height: 44px;
   border-radius: 6px;
   background: linear-gradient(
@@ -989,6 +991,25 @@ button.launcher-row:hover {
   );
   border: 1px solid rgba(255, 179, 71, 0.22);
   animation: filmDevelop 1.8s ease-in-out infinite;
+}
+
+.film-frame-slot--filled {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  border-color: rgba(255, 179, 71, 0.45);
+}
+
+.film-frame-slot--stalled {
+  animation: none;
+  opacity: 0.4;
+}
+
+.film-frame-slot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 @keyframes filmDevelop {

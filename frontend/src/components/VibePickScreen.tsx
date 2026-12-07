@@ -11,6 +11,8 @@ const PROCESSING_MESSAGES = [
   "picking the sharpest shots…",
 ];
 
+export type ProcessingStallStatus = "none" | "slow" | "stalled" | "timeout" | "waking";
+
 interface VibePickScreenProps {
   selectedVibeId: string;
   customText: string;
@@ -18,6 +20,7 @@ interface VibePickScreenProps {
   isProcessing: boolean;
   progress: ExtractionProgressResponse | null;
   liveFrames?: FrameMetadata[];
+  stallStatus?: ProcessingStallStatus;
   buildingAlbum: boolean;
   queuedAutoOpen: boolean;
   error: string | null;
@@ -27,6 +30,8 @@ interface VibePickScreenProps {
   onShowPhotos: () => void;
   onSkip: () => void;
   onTryAnotherVideo: () => void;
+  onRetryExtraction?: () => void;
+  onTryDemo?: () => void;
   onOpenMoreOptions: () => void;
 }
 
@@ -37,6 +42,7 @@ export function VibePickScreen({
   isProcessing,
   progress,
   liveFrames = [],
+  stallStatus = "none",
   buildingAlbum,
   queuedAutoOpen,
   error,
@@ -46,6 +52,8 @@ export function VibePickScreen({
   onShowPhotos,
   onSkip,
   onTryAnotherVideo,
+  onRetryExtraction,
+  onTryDemo,
   onOpenMoreOptions,
 }: VibePickScreenProps) {
   const [msgIdx, setMsgIdx] = useState(0);
@@ -102,19 +110,45 @@ export function VibePickScreen({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [buildingAlbum, onSelectVibe, onShowPhotos, onSkip, selectedVibeId]);
 
-  const pct = Math.max(8, progress?.progress ?? 10);
-  const failed = progress?.status === "failed";
+  const pct = Math.min(100, Math.max(0, progress?.progress ?? 2));
+  const failed = progress?.status === "failed" || stallStatus === "timeout";
+
+  const statusHeadline =
+    stallStatus === "waking"
+      ? "waking up the server, about 30 sec…"
+      : stallStatus === "slow"
+        ? "taking longer than usual, hang tight…"
+        : stallStatus === "stalled"
+          ? "taking a bit long — still checking…"
+          : progress?.status === "queued"
+            ? "starting up…"
+            : progress?.message?.trim() || PROCESSING_MESSAGES[msgIdx];
 
   if (failed) {
+    const failureDetail =
+      stallStatus === "timeout"
+        ? "processing took too long (over 3 minutes) — u can try again or check out the demo."
+        : progress?.error?.trim() ||
+          error ||
+          "Try picking a different MP4, MOV, or WEBM video from ur camera roll.";
     return (
       <section className="premium-card empty-album-card" role="alert">
-        <h1 className="screen-title">we couldn&apos;t read this video</h1>
-        <p className="screen-subtitle">
-          Try picking a different MP4, MOV, or WEBM video from ur camera roll.
-        </p>
-        <button type="button" className="btn-keycap" onClick={onTryAnotherVideo}>
-          try another video
-        </button>
+        <h1 className="screen-title">we couldn&apos;t finish this video</h1>
+        <p className="screen-subtitle">{failureDetail}</p>
+        <div className="vibe-cta-row" style={{ justifyContent: "center" }}>
+          <button
+            type="button"
+            className="btn-keycap"
+            onClick={onRetryExtraction ?? onTryAnotherVideo}
+          >
+            try again
+          </button>
+          {onTryDemo && (
+            <button type="button" className="btn-ghost-pill" onClick={onTryDemo}>
+              use demo instead
+            </button>
+          )}
+        </div>
       </section>
     );
   }
@@ -125,19 +159,35 @@ export function VibePickScreen({
         <div className="processing-hero-card" role="status" aria-live="polite">
           <div className="film-strip-visual" aria-hidden="true">
             <div className="film-strip-track">
-              {[0, 1, 2, 3, 4, 5].map((slot) => (
-                <div
-                  key={slot}
-                  className="film-frame-slot"
-                  style={{ animationDelay: `${slot * 140}ms` }}
-                />
-              ))}
+              {[0, 1, 2, 3, 4, 5].map((slot) => {
+                const thumbFrame = liveFrames[slot];
+                const slotClass = thumbFrame
+                  ? "film-frame-slot film-frame-slot--filled"
+                  : stallStatus !== "none"
+                    ? "film-frame-slot film-frame-slot--stalled"
+                    : "film-frame-slot";
+                return (
+                  <div
+                    key={slot}
+                    className={slotClass}
+                    style={thumbFrame || stallStatus !== "none" ? undefined : { animationDelay: `${slot * 140}ms` }}
+                  >
+                    {thumbFrame && (
+                      <img
+                        src={thumbFrame.thumbnail_url || thumbFrame.url}
+                        alt=""
+                        className="film-frame-slot-img"
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           <div className="dock-row" style={{ justifyContent: "space-between", width: "100%" }}>
-            <strong key={msgIdx} className="crossfade-msg">
-              {progress?.status === "queued" ? "starting up…" : PROCESSING_MESSAGES[msgIdx]}
+            <strong key={statusHeadline} className="crossfade-msg">
+              {statusHeadline}
             </strong>
             <span className="mono-caption">{pct}%</span>
           </div>
@@ -227,12 +277,23 @@ export function VibePickScreen({
         </div>
       </div>
 
-      {error && (
+      {(error || stallStatus === "stalled") && (
         <div className="error-banner" role="alert">
-          <span>{error}</span>
-          <button type="button" className="btn-secondary" onClick={onShowPhotos}>
-            retry
-          </button>
+          <span>{error || "taking longer than usual — u can try again or use the demo"}</span>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={stallStatus === "stalled" ? (onRetryExtraction ?? onTryAnotherVideo) : onShowPhotos}
+            >
+              {stallStatus === "stalled" ? "try again" : "retry"}
+            </button>
+            {onTryDemo && (
+              <button type="button" className="btn-secondary" onClick={onTryDemo}>
+                use demo instead
+              </button>
+            )}
+          </div>
         </div>
       )}
 

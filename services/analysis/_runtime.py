@@ -18,6 +18,8 @@ _INIT_LOCK = threading.Lock()
 
 def optimal_analysis_workers(cap: int = 8) -> int:
     """Choose a balanced worker count for CPU-bound MediaPipe/OpenCV threads."""
+    if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1":
+        return 1
     cpus = os.cpu_count() or 4
     return max(2, min(cap, max(2, cpus // 2)))
 
@@ -50,10 +52,11 @@ def downscale_bgr_max_dim(bgr: np.ndarray, max_dim: int = 1080) -> np.ndarray:
 
 def load_bgr_for_inference(image_path: Path, max_dim: int = 1080) -> np.ndarray:
     """Decode frame image and optionally downscale cleanly for rapid vision inference."""
+    effective_max = min(max_dim, 720) if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else max_dim
     bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
     if bgr is None:
         raise ValueError(f"Unable to read frame image: {image_path}")
-    return downscale_bgr_max_dim(bgr, max_dim=max_dim)
+    return downscale_bgr_max_dim(bgr, max_dim=effective_max)
 
 
 def generate_frame_thumbnail(

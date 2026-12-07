@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import logging
 import os
@@ -179,14 +180,21 @@ def _run_extraction_worker(
 
     def _on_progress(stage: str, pct: int, message: str, frames_seen: int) -> None:
         scaled_pct = min(56, max(2, int(pct * 0.56)))
+        # extract_frames reports "completed" when extraction itself finishes; keep job active until analysis completes
+        effective_stage = "verifying" if stage == "completed" else stage
         _update_fields(
-            status=stage,
+            status=effective_stage,
             progress=scaled_pct,
             message=message,
             frames_extracted=frames_seen,
         )
 
     try:
+        _update_fields(
+            status="probing",
+            progress=4,
+            message="starting frame extraction…",
+        )
         stage_logs: list[dict[str, Any]] = []
 
         def _record_stage(stage: str, in_count: int, out_count: int, **extra: object) -> None:
@@ -296,7 +304,7 @@ def _run_extraction_worker(
         fire_results: dict[str, dict[str, object]] = {}
         all_clip_embeddings: dict[str, object] = {}
 
-        batch_size = 4 if is_lightweight else 16
+        batch_size = 2 if is_lightweight else 16
         total_kept = len(kept_frame_items)
 
         for start in range(0, total_kept, batch_size):
@@ -308,7 +316,7 @@ def _run_extraction_worker(
             def _prep_frame_and_thumb(item: tuple[str, Path]) -> tuple[str, np.ndarray]:
                 fid, fpath = item
                 try:
-                    bgr = load_bgr_for_inference(fpath, max_dim=1080)
+                    bgr = load_bgr_for_inference(fpath, max_dim=720 if is_lightweight else 1080)
                 except Exception as exc:
                     logger.warning("[job=%s] image read fallback frame=%s: %s", job_id, fid, exc)
                     bgr = np.full((540, 960, 3), 80, dtype=np.uint8)
@@ -318,9 +326,12 @@ def _run_extraction_worker(
                     logger.warning("[job=%s] thumb fallback frame=%s: %s", job_id, fid, exc)
                 return fid, bgr
 
-            prep_threads = 2 if is_lightweight else min(8, max(2, len(batch_items)))
-            with ThreadPoolExecutor(max_workers=prep_threads) as prep_pool:
-                preloaded_bgrs = dict(prep_pool.map(_prep_frame_and_thumb, batch_items))
+            prep_threads = 1 if is_lightweight else min(8, max(2, len(batch_items)))
+            if prep_threads == 1:
+                preloaded_bgrs = dict(_prep_frame_and_thumb(item) for item in batch_items)
+            else:
+                with ThreadPoolExecutor(max_workers=prep_threads) as prep_pool:
+                    preloaded_bgrs = dict(prep_pool.map(_prep_frame_and_thumb, batch_items))
 
             def _safe_faces() -> dict[str, Any]:
                 try:
@@ -359,13 +370,18 @@ def _run_extraction_worker(
                         for fid, _ in batch_items
                     }
 
-            with ThreadPoolExecutor(max_workers=3) as model_pool:
-                fut_faces = model_pool.submit(_safe_faces)
-                fut_poses = model_pool.submit(_safe_poses)
-                fut_clip = model_pool.submit(_safe_clip)
-                batch_faces = fut_faces.result()
-                batch_poses = fut_poses.result()
-                batch_laion = fut_clip.result()
+            if is_lightweight:
+                batch_faces = _safe_faces()
+                batch_poses = _safe_poses()
+                batch_laion = _safe_clip()
+            else:
+                with ThreadPoolExecutor(max_workers=3) as model_pool:
+                    fut_faces = model_pool.submit(_safe_faces)
+                    fut_poses = model_pool.submit(_safe_poses)
+                    fut_clip = model_pool.submit(_safe_clip)
+                    batch_faces = fut_faces.result()
+                    batch_poses = fut_poses.result()
+                    batch_laion = fut_clip.result()
 
             try:
                 batch_hands = analyze_frames_hands(
@@ -534,6 +550,9 @@ def _run_extraction_worker(
                     "total_kept": total_kept,
                 },
             )
+            if is_lightweight:
+                del preloaded_bgrs
+                gc.collect()
 
         if all_clip_embeddings:
             cache_ids = list(all_clip_embeddings.keys())
@@ -923,12 +942,14 @@ async def stream_extraction_events(job_id: str) -> StreamingResponse:
                 yield f"event: {term_ev}\ndata: {initial.model_dump_json()}\n\n"
                 return
 
+            last_heartbeat = time.monotonic()
             while True:
                 try:
                     msg = await asyncio.to_thread(sub_q.get, True, 0.5)
                     ev_type = msg["event"]
                     payload_json = json.dumps(msg["data"])
                     yield f"event: {ev_type}\ndata: {payload_json}\n\n"
+                    last_heartbeat = time.monotonic()
                     if ev_type in {"complete", "cancelled", "error"}:
                         break
                 except queue.Empty:
@@ -941,6 +962,9 @@ async def stream_extraction_events(job_id: str) -> StreamingResponse:
                         )
                         yield f"event: {term_ev}\ndata: {cur.model_dump_json()}\n\n"
                         break
+                    if time.monotonic() - last_heartbeat >= 10.0:
+                        yield "event: heartbeat\ndata: {}\n\n"
+                        last_heartbeat = time.monotonic()
         finally:
             JOB_QUEUE.unsubscribe(job_id, sub_q)
 

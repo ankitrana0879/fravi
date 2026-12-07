@@ -326,8 +326,9 @@ def filter_and_cluster_frames(
             fallback_metrics = FrameQualityMetrics(50.0, 25.0, 50.0, 50.0, "ok", 110.0, 50.0, 2.0, 80.0, 1.0)
             return (fid, 50.0, fallback_metrics, "0" * 16, None)
 
-    workers = min(10, max(2, os.cpu_count() or 4))
-    if len(frame_items) <= 2:
+    is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
+    workers = 1 if is_lightweight else min(10, max(2, os.cpu_count() or 4))
+    if workers == 1 or len(frame_items) <= 2:
         scored = [_eval_one(item) for item in frame_items]
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:

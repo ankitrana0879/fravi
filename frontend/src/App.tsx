@@ -13,6 +13,7 @@ import {
   purgeAllUserData,
   rescoreJobFrames,
   resolveApiUrl,
+  retryExtraction,
   searchFramesByVibe,
   startExtraction,
   uploadVideo,
@@ -33,6 +34,7 @@ import { UploadScreen } from "./components/UploadScreen";
 import {
   SIMPLE_VIBE_OPTIONS,
   VibePickScreen,
+  type ProcessingStallStatus,
   type SimpleVibeOption,
 } from "./components/VibePickScreen";
 
@@ -120,7 +122,11 @@ export function App() {
     useState<ExtractionProgressResponse | null>(null);
   const [liveFrames, setLiveFrames] = useState<FrameMetadata[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [stallStatus, setStallStatus] = useState<ProcessingStallStatus>("none");
   const [framesResult, setFramesResult] = useState<JobFramesResponse | null>(null);
+  const lastProgressTimestampRef = useRef<number>(Date.now());
+  const lastProgressSigRef = useRef<string>("");
+  const sseWatchdogRef = useRef<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -170,10 +176,29 @@ export function App() {
       window.clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
     }
+    if (sseWatchdogRef.current !== null) {
+      window.clearTimeout(sseWatchdogRef.current);
+      sseWatchdogRef.current = null;
+    }
     if (eventSourceRef.current !== null) {
       eventSourceRef.current.close();
       eventSourceRef.current = null;
     }
+  };
+
+  const markProgressActivity = (
+    next: ExtractionProgressResponse,
+    frameCount?: number
+  ) => {
+    const count = frameCount ?? liveFrames.length;
+    const sig = `${next.status}|${next.progress}|${next.frames_extracted}|${count}`;
+    if (sig !== lastProgressSigRef.current) {
+      lastProgressSigRef.current = sig;
+      lastProgressTimestampRef.current = Date.now();
+      setStallStatus("none");
+      setAlbumError(null);
+    }
+    setExtractionProgress(next);
   };
 
   useEffect(() => {
@@ -299,6 +324,7 @@ export function App() {
     setQueuedAutoOpen(false);
     setIsUploading(false);
     setIsProcessing(false);
+    setStallStatus("none");
     setUploadProgress(0);
     setUploadError(null);
     setUploadResult(null);
@@ -395,30 +421,40 @@ export function App() {
     const pollOnce = async () => {
       try {
         const state = await fetchExtractionProgress(jobId);
-        setExtractionProgress(state);
+        markProgressActivity(state);
         if (state.status === "completed") {
           await handleJobCompleted(jobId);
         } else if (state.status === "failed" || state.status === "cancelled") {
           stopPolling();
           setIsProcessing(false);
+          if (state.status === "failed") {
+            setAlbumError(state.error || state.message || "we couldn't finish this video.");
+          }
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : "";
         if (msg.includes("404")) {
           stopPolling();
           setIsProcessing(false);
-          setAlbumError("server restarted — please drop ur video again.");
+          setStallStatus("stalled");
+          setAlbumError("server restarted — please try again or use demo.");
+        } else {
+          setStallStatus("waking");
         }
       }
     };
     void pollOnce();
     pollTimerRef.current = window.setInterval(() => {
       void pollOnce();
-    }, 650);
+    }, 1500);
   };
 
   const beginExtractionStream = (jobId: string) => {
     stopPolling();
+    lastProgressTimestampRef.current = Date.now();
+    lastProgressSigRef.current = "";
+    setStallStatus("none");
+
     if (typeof EventSource === "undefined") {
       beginExtractionPollingFallback(jobId);
       return;
@@ -427,9 +463,20 @@ export function App() {
     const es = new EventSource(getExtractionStreamUrl(jobId));
     eventSourceRef.current = es;
 
+    let receivedProgressUpdate = false;
+    sseWatchdogRef.current = window.setTimeout(() => {
+      if (!receivedProgressUpdate) {
+        beginExtractionPollingFallback(jobId);
+      }
+    }, 4000);
+
     es.addEventListener("progress", (ev: MessageEvent) => {
       try {
-        setExtractionProgress(JSON.parse(ev.data) as ExtractionProgressResponse);
+        const parsed = JSON.parse(ev.data) as ExtractionProgressResponse;
+        if (parsed.status !== "queued" || parsed.progress > 2) {
+          receivedProgressUpdate = true;
+        }
+        markProgressActivity(parsed);
       } catch {
         // Ignore parse glitch
       }
@@ -440,6 +487,9 @@ export function App() {
         const payload = JSON.parse(ev.data) as { frames?: FrameMetadata[] };
         const incoming = payload.frames ?? [];
         if (incoming.length > 0) {
+          receivedProgressUpdate = true;
+          lastProgressTimestampRef.current = Date.now();
+          setStallStatus("none");
           setLiveFrames((prev) => {
             const byId = new Map(prev.map((f) => [f.frame_id, f]));
             for (const f of incoming) {
@@ -462,8 +512,9 @@ export function App() {
     });
 
     es.addEventListener("complete", (ev: MessageEvent) => {
+      receivedProgressUpdate = true;
       try {
-        setExtractionProgress(JSON.parse(ev.data) as ExtractionProgressResponse);
+        markProgressActivity(JSON.parse(ev.data) as ExtractionProgressResponse);
       } catch {
         // Ignore
       }
@@ -471,8 +522,9 @@ export function App() {
     });
 
     es.addEventListener("cancelled", (ev: MessageEvent) => {
+      receivedProgressUpdate = true;
       try {
-        setExtractionProgress(JSON.parse(ev.data) as ExtractionProgressResponse);
+        markProgressActivity(JSON.parse(ev.data) as ExtractionProgressResponse);
       } catch {
         // Ignore
       }
@@ -484,9 +536,11 @@ export function App() {
       const msgEv = ev as MessageEvent;
       if (msgEv.data) {
         try {
-          setExtractionProgress(JSON.parse(msgEv.data) as ExtractionProgressResponse);
+          const parsed = JSON.parse(msgEv.data) as ExtractionProgressResponse;
+          markProgressActivity(parsed);
           stopPolling();
           setIsProcessing(false);
+          setAlbumError(parsed.error || parsed.message || "we couldn't finish this video.");
           return;
         } catch {
           // Fall through to polling
@@ -496,6 +550,55 @@ export function App() {
       eventSourceRef.current = null;
       beginExtractionPollingFallback(jobId);
     });
+  };
+
+  // Stall detector: 20s -> "taking longer than usual", 60s -> error + retry/demo, 3m -> stop job
+  useEffect(() => {
+    if (!isProcessing || !uploadResult?.job_id) return;
+    const jobId = uploadResult.job_id;
+    const timer = window.setInterval(() => {
+      const idleMs = Date.now() - lastProgressTimestampRef.current;
+      if (idleMs >= 180_000) {
+        stopPolling();
+        setIsProcessing(false);
+        setStallStatus("timeout");
+        setAlbumError("processing timed out after 3 minutes — u can try again or use the demo.");
+        void cancelExtraction(jobId).catch(() => {});
+      } else if (idleMs >= 60_000) {
+        setStallStatus((prev) => (prev === "waking" ? prev : "stalled"));
+        setAlbumError("processing seems stuck — u can try again or use the demo.");
+        beginExtractionPollingFallback(jobId);
+      } else if (idleMs >= 20_000) {
+        setStallStatus((prev) => (prev === "waking" ? prev : "slow"));
+        beginExtractionPollingFallback(jobId);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isProcessing, uploadResult?.job_id]);
+
+  const handleRetryExtraction = async () => {
+    const jobId = uploadResult?.job_id;
+    if (!jobId) {
+      resetAllWorkflow();
+      return;
+    }
+    setAlbumError(null);
+    setStallStatus("none");
+    setIsProcessing(true);
+    lastProgressTimestampRef.current = Date.now();
+    lastProgressSigRef.current = "";
+    try {
+      const initial = await retryExtraction(jobId, {
+        sample_fps: 2,
+        image_format: "jpg",
+        include_keyframes: true,
+      });
+      markProgressActivity(initial);
+      beginExtractionStream(jobId);
+    } catch {
+      // Job missing after server restart -> return cleanly to upload screen
+      resetAllWorkflow();
+    }
   };
 
   const handlePickAndUpload = async (file: File) => {
@@ -731,6 +834,7 @@ export function App() {
             isProcessing={isProcessing}
             progress={extractionProgress}
             liveFrames={liveFrames}
+            stallStatus={stallStatus}
             buildingAlbum={buildingAlbum}
             queuedAutoOpen={queuedAutoOpen}
             error={albumError}
@@ -744,6 +848,8 @@ export function App() {
             onShowPhotos={handleShowPhotos}
             onSkip={handleSkipVibe}
             onTryAnotherVideo={resetAllWorkflow}
+            onRetryExtraction={() => void handleRetryExtraction()}
+            onTryDemo={() => void handleTryDemo()}
             onOpenMoreOptions={() => setScreen("more_options")}
           />
         )}

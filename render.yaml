@@ -14,7 +14,7 @@ services:
       - key: FRAVI_MAX_DURATION_SECONDS
         value: "90.0"
       - key: FRAVI_QUEUE_WORKERS
-        value: "2"
+        value: "1"
       - key: FRAVI_LIGHTWEIGHT_MODE
         value: "1"
       - key: OMP_NUM_THREADS

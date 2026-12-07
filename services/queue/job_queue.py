@@ -18,7 +18,7 @@ class JobQueueManager:
     """Manages queued background extraction jobs, cancel tokens, retries, and SSE subscribers."""
 
     def __init__(self, max_workers: int | None = None) -> None:
-        workers = max_workers or max(1, int(os.environ.get("FRAVI_QUEUE_WORKERS", "2")))
+        workers = max_workers or max(1, int(os.environ.get("FRAVI_QUEUE_WORKERS", "1")))
         self._executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="fravi-job")
         self._lock = threading.Lock()
         self._cancel_events: dict[str, threading.Event] = {}
