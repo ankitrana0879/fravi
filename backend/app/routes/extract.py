@@ -365,12 +365,12 @@ def _run_extraction_worker(
             kept_frame_items = [(f.frame_id, Path(f.path)) for f in result.frames]
 
         is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
-        if is_lightweight and len(kept_frame_items) > 24:
+        if is_lightweight and len(kept_frame_items) > 16:
             kept_frame_items = sorted(
                 kept_frame_items,
                 key=lambda item: assessments[item[0]].quality_score if item[0] in assessments else 50.0,
                 reverse=True,
-            )[:24]
+            )[:16]
 
         _update_fields(
             status="analyzing_batch",

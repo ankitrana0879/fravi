@@ -30,11 +30,11 @@ def _default_max_duration() -> float:
 
 MAX_VIDEO_DURATION_SECONDS = _default_max_duration()
 MAX_FRAMES_PER_VIDEO = max(
-    16,
+    12,
     int(
         os.environ.get(
             "FRAVI_MAX_FRAMES_PER_VIDEO",
-            "28" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "120",
+            "16" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "120",
         )
     ),
 )
@@ -337,6 +337,9 @@ def _run_ffmpeg_pass(
         min(duration_seconds, trim_seconds) if trim_seconds and duration_seconds > 0 else duration_seconds
     )
 
+    is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
+    fast_decode_args = ["-skip_loop_filter", "all"] if is_lightweight else []
+
     cmd = [
         ffmpeg_path,
         "-hide_banner",
@@ -345,6 +348,7 @@ def _run_ffmpeg_pass(
         str(FFMPEG_THREADS),
         "-filter_threads",
         str(FFMPEG_THREADS),
+        *fast_decode_args,
         *trim_args,
         "-i",
         str(video_path),
@@ -540,7 +544,7 @@ def extract_frames(
         # Cap sampling so we never exceed MAX_FRAMES_PER_VIDEO on long clips
         effective_sample_fps = sample_fps
         if effective_duration > 0 and effective_duration * sample_fps > MAX_FRAMES_PER_VIDEO:
-            effective_sample_fps = max(0.5, (MAX_FRAMES_PER_VIDEO * 0.90) / effective_duration)
+            effective_sample_fps = max(0.25, (MAX_FRAMES_PER_VIDEO * 0.95) / effective_duration)
 
         fps_cap = MAX_FRAMES_PER_VIDEO
         key_cap = max(12, MAX_FRAMES_PER_VIDEO // 3)

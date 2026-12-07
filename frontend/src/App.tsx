@@ -752,7 +752,7 @@ export function App() {
     setFramesResult(null);
     setAlbumResult(null);
     resetFiltersToBest();
-    pendingAutoOpenRef.current = false;
+    pendingAutoOpenRef.current = true;
     setQueuedAutoOpen(false);
 
     const controller = new AbortController();
