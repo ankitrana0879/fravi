@@ -70,6 +70,7 @@ from services.analysis import (
 )
 from services.analysis._runtime import (
     clear_thread_resources,
+    enhance_photo_frame,
     generate_frame_thumbnail,
     load_bgr_for_inference,
 )
@@ -414,6 +415,10 @@ def _run_extraction_worker(
 
             def _prep_frame_and_thumb(item: tuple[str, Path]) -> tuple[str, np.ndarray]:
                 fid, fpath = item
+                try:
+                    enhance_photo_frame(fpath)
+                except Exception as exc:
+                    logger.warning("[job=%s] photo enhance skipped frame=%s: %s", job_id, fid, exc)
                 try:
                     bgr = load_bgr_for_inference(fpath, max_dim=480 if is_lightweight else 1080)
                 except Exception as exc:

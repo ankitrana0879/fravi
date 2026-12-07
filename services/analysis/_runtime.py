@@ -113,3 +113,26 @@ def generate_frame_thumbnail(
     thumb_path.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(thumb_path), resized, [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality])
     return thumb_path
+
+
+def enhance_photo_frame(image_path: Path) -> None:
+    """Apply fast, natural photo-grade deblocking, denoising, tone clarity, and crispness in-place."""
+    img = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+    if img is None:
+        return
+    # 1. Edge-preserving bilateral filter removes video macroblocking & sensor grain
+    smooth = cv2.bilateralFilter(img, d=5, sigmaColor=22, sigmaSpace=22)
+    # 2. Gentle LAB luminance CLAHE restores natural dynamic range without shifting skin tones
+    lab = cv2.cvtColor(smooth, cv2.COLOR_BGR2LAB)
+    l_chan, a_chan, b_chan = cv2.split(lab)
+    clahe = cv2.createCLAHE(clipLimit=1.3, tileGridSize=(8, 8))
+    l_eq = clahe.apply(l_chan)
+    toned = cv2.cvtColor(cv2.merge([l_eq, a_chan, b_chan]), cv2.COLOR_LAB2BGR)
+    # 3. Subtle unsharp mask restores crisp optical detail
+    blurred = cv2.GaussianBlur(toned, (0, 0), sigmaX=1.05)
+    crisp = cv2.addWeighted(toned, 1.25, blurred, -0.25, 0)
+
+    if image_path.suffix.lower() == ".png":
+        cv2.imwrite(str(image_path), crisp, [int(cv2.IMWRITE_PNG_COMPRESSION), 1])
+    else:
+        cv2.imwrite(str(image_path), crisp, [int(cv2.IMWRITE_JPEG_QUALITY), 96])
