@@ -104,7 +104,7 @@ export function UploadScreen({
         <input
           ref={inputRef}
           type="file"
-          accept="video/*,.mp4,.mov,.webm"
+          accept=".mp4,.mov,.webm"
           style={{ display: "none" }}
           onChange={(e) => {
             handleFile(e.target.files?.[0]);
