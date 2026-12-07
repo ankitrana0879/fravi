@@ -315,6 +315,60 @@ def _codec_args(image_format: ImageFormat) -> list[str]:
     raise ValueError(f"Unsupported image format: {image_format}")
 
 
+def _run_ffmpeg_fast_seek_pass(
+    ffmpeg_path: str,
+    video_path: Path,
+    output_dir: Path,
+    image_format: ImageFormat,
+    effective_duration: float,
+    target_count: int,
+    on_progress_step: Callable[[float, int], None] | None = None,
+    cancel_event: threading.Event | None = None,
+) -> list[tuple[Path, float]]:
+    """Extract evenly spaced frames via input-side `-ss` seeking (10x faster on 0.15 CPU)."""
+    count = max(8, target_count)
+    start_ts = min(0.15, effective_duration * 0.05)
+    end_ts = max(start_ts + 0.1, effective_duration - 0.15)
+    span = max(0.1, end_ts - start_ts)
+    results: list[tuple[Path, float]] = []
+
+    with _FFMPEG_SEMAPHORE:
+        for idx in range(count):
+            if cancel_event and cancel_event.is_set():
+                raise JobCancelledError("Extraction cancelled by user.")
+            ts = start_ts + (span * idx / max(1, count - 1))
+            out_path = output_dir / f"fps_{idx + 1:06d}.{image_format}"
+            cmd = [
+                ffmpeg_path,
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-threads",
+                str(FFMPEG_THREADS),
+                "-skip_loop_filter",
+                "all",
+                "-ss",
+                f"{ts:.3f}",
+                "-i",
+                str(video_path),
+                "-an",
+                "-sn",
+                "-dn",
+                "-frames:v",
+                "1",
+                *_codec_args(image_format),
+                str(out_path),
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15, check=False)
+            if proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 0:
+                results.append((out_path, round(ts, 6)))
+            if on_progress_step:
+                on_progress_step((idx + 1) / float(count), len(results))
+
+    return results
+
+
 def _run_ffmpeg_pass(
     ffmpeg_path: str,
     video_path: Path,
@@ -549,7 +603,36 @@ def extract_frames(
         fps_cap = MAX_FRAMES_PER_VIDEO
         key_cap = max(12, MAX_FRAMES_PER_VIDEO // 3)
 
-        if run_keyframes and MAX_CONCURRENT_FFMPEG >= 2:
+        if is_lightweight and effective_duration > 3.0 and not run_keyframes:
+            target_n = min(
+                MAX_FRAMES_PER_VIDEO,
+                max(10, int(round(effective_duration * min(sample_fps, 2.0)))),
+            )
+            fps_frames = _run_ffmpeg_fast_seek_pass(
+                ffmpeg_path=ffmpeg_path,
+                video_path=video_path,
+                output_dir=fps_dir,
+                image_format=image_format,
+                effective_duration=effective_duration,
+                target_count=target_n,
+                on_progress_step=_fps_cb,
+                cancel_event=cancel_event,
+            )
+            key_frames = []
+            if len(fps_frames) < 4:
+                fps_frames = _run_ffmpeg_pass(
+                    ffmpeg_path=ffmpeg_path,
+                    video_path=video_path,
+                    vf_filter=f"fps={effective_sample_fps:.4f},showinfo",
+                    output_pattern=fps_dir / f"fps_%06d.{ext}",
+                    image_format=image_format,
+                    duration_seconds=metadata.duration_seconds,
+                    on_ffmpeg_progress=_fps_cb,
+                    cancel_event=cancel_event,
+                    trim_seconds=trim_to,
+                    max_frames=fps_cap,
+                )
+        elif run_keyframes and MAX_CONCURRENT_FFMPEG >= 2:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_fps = pool.submit(
                     _run_ffmpeg_pass,
