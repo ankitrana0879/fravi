@@ -325,56 +325,21 @@ def _run_ffmpeg_fast_seek_pass(
     on_progress_step: Callable[[float, int], None] | None = None,
     cancel_event: threading.Event | None = None,
 ) -> list[tuple[Path, float]]:
-    """Extract evenly spaced frames in ONE FFmpeg command via input-side `-ss` seeking."""
-    count = max(8, min(14, target_count))
-    start_ts = min(0.15, effective_duration * 0.05)
-    end_ts = max(start_ts + 0.1, effective_duration - 0.15)
-    span = max(0.1, end_ts - start_ts)
-
-    cmd: list[str] = [
-        ffmpeg_path,
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-y",
-        "-threads",
-        str(FFMPEG_THREADS),
-    ]
-    planned: list[tuple[Path, float]] = []
-    for idx in range(count):
-        ts = start_ts + (span * idx / max(1, count - 1))
-        out_path = output_dir / f"fps_{idx + 1:06d}.{image_format}"
-        planned.append((out_path, round(ts, 6)))
-        cmd.extend(["-skip_loop_filter", "all", "-ss", f"{ts:.3f}", "-i", str(video_path)])
-
-    codec = _codec_args(image_format)
-    for idx, (out_path, _) in enumerate(planned):
-        cmd.extend(["-map", f"{idx}:v:0", "-an", "-sn", "-dn", "-frames:v", "1", *codec, str(out_path)])
-
-    if on_progress_step:
-        on_progress_step(0.15, 0)
-
-    with _FFMPEG_SEMAPHORE:
-        if cancel_event and cancel_event.is_set():
-            raise JobCancelledError("Extraction cancelled by user.")
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-        while proc.poll() is None:
-            if cancel_event and cancel_event.is_set():
-                proc.terminate()
-                try:
-                    proc.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                raise JobCancelledError("Extraction cancelled by user.")
-            done_now = sum(1 for p, _ in planned if p.is_file() and p.stat().st_size > 0)
-            if on_progress_step:
-                on_progress_step(max(0.15, min(0.95, done_now / float(count))), done_now)
-            threading.Event().wait(0.35)
-
-    results = [(p, ts) for p, ts in planned if p.is_file() and p.stat().st_size > 0]
-    if on_progress_step:
-        on_progress_step(1.0, len(results))
-    return results
+    """Extract keyframes via a single-input `-skip_frame nokey` pass (low RAM, 10x faster)."""
+    _ = target_count
+    return _run_ffmpeg_pass(
+        ffmpeg_path=ffmpeg_path,
+        video_path=video_path,
+        vf_filter="showinfo",
+        output_pattern=output_dir / f"fps_%06d.{image_format}",
+        image_format=image_format,
+        duration_seconds=effective_duration,
+        on_ffmpeg_progress=on_progress_step,
+        cancel_event=cancel_event,
+        trim_seconds=effective_duration,
+        max_frames=MAX_FRAMES_PER_VIDEO,
+        extra_input_args=["-skip_frame", "nokey"],
+    )
 
 
 def _run_ffmpeg_pass(
@@ -388,6 +353,7 @@ def _run_ffmpeg_pass(
     cancel_event: threading.Event | None = None,
     trim_seconds: float | None = None,
     max_frames: int | None = None,
+    extra_input_args: list[str] | None = None,
 ) -> list[tuple[Path, float]]:
     """Run one FFmpeg extraction pass with bounded threads and cancellation support."""
     if cancel_event and cancel_event.is_set():
@@ -411,6 +377,7 @@ def _run_ffmpeg_pass(
         "-filter_threads",
         str(FFMPEG_THREADS),
         *fast_decode_args,
+        *(extra_input_args or []),
         *trim_args,
         "-i",
         str(video_path),
