@@ -346,6 +346,8 @@ def _run_extraction_worker(
                     }
 
             def _safe_poses() -> dict[str, Any]:
+                if is_lightweight:
+                    return {fid: BodyPoseResult(False, 0, [], None) for fid, _ in batch_items}
                 try:
                     return analyze_frames_poses(batch_items, None, preloaded_bgrs, cancel_event)
                 except JobCancelledError:
@@ -383,22 +385,28 @@ def _run_extraction_worker(
                     batch_poses = fut_poses.result()
                     batch_laion = fut_clip.result()
 
-            try:
-                batch_hands = analyze_frames_hands(
-                    batch_items,
-                    face_results=batch_faces,
-                    pose_results=batch_poses,
-                    preloaded_bgrs=preloaded_bgrs,
-                    cancel_event=cancel_event,
-                )
-            except JobCancelledError:
-                raise
-            except Exception as exc:
-                logger.warning("[job=%s] hands batch failed cleanly -> fallback: %s", job_id, exc)
+            if is_lightweight:
                 batch_hands = {
                     fid: HandGestureAnalysisResult(False, 0, [], [], [], [], None)
                     for fid, _ in batch_items
                 }
+            else:
+                try:
+                    batch_hands = analyze_frames_hands(
+                        batch_items,
+                        face_results=batch_faces,
+                        pose_results=batch_poses,
+                        preloaded_bgrs=preloaded_bgrs,
+                        cancel_event=cancel_event,
+                    )
+                except JobCancelledError:
+                    raise
+                except Exception as exc:
+                    logger.warning("[job=%s] hands batch failed cleanly -> fallback: %s", job_id, exc)
+                    batch_hands = {
+                        fid: HandGestureAnalysisResult(False, 0, [], [], [], [], None)
+                        for fid, _ in batch_items
+                    }
 
             def _score_rule_and_fire(item: tuple[str, Path]) -> tuple[str, dict[str, object]]:
                 fid, _fpath = item

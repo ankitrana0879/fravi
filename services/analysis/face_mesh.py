@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import threading
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -14,13 +15,13 @@ from typing import Any, Callable
 import cv2
 import mediapipe as mp
 import numpy as np
-from .expression import ExpressionAnalysis, analyze_face_expression
+from .expression import ExpressionAnalysis, ExpressionSignals, analyze_face_expression
 from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
 from mediapipe.tasks.python import BaseOptions
 from mediapipe.tasks.python import vision
 
 from services.queue.job_queue import JobCancelledError
-from services.scoring.jawline import JawlineAnalysis, score_frame_jawline
+from services.scoring.jawline import JawlineAnalysis, JawlineMetrics, score_frame_jawline
 
 _MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/face_landmarker/"
@@ -466,6 +467,109 @@ def analyze_frame_faces(image_path: Path, max_faces: int = 5) -> FaceAnalysisRes
     return _analyze_bgr_with_landmarker(bgr, landmarker)
 
 
+def _analyze_bgr_lightweight_haar(bgr: np.ndarray) -> FaceAnalysisResult:
+    """Fast, ~2MB RAM OpenCV Haar face+eye detector for low-memory hosts."""
+    h, w = bgr.shape[:2]
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    face_cascade = get_cached_thread_resource(
+        ("haar_face",),
+        lambda: cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        ),
+    )
+    eye_cascade = get_cached_thread_resource(
+        ("haar_eye",),
+        lambda: cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_eye.xml"),
+    )
+    rects = face_cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=4, minSize=(36, 36))
+    if len(rects) == 0:
+        return FaceAnalysisResult(
+            has_face=False,
+            face_count=0,
+            eligible_for_body_pose=True,
+            main_subject_index=None,
+            main_face=None,
+            faces=[],
+        )
+
+    faces: list[DetectedFace] = []
+    best_idx = 0
+    best_area = -1.0
+    for idx, (fx, fy, fw, fh) in enumerate(rects):
+        area_ratio = float(fw * fh) / float(max(1, w * h))
+        if area_ratio > best_area:
+            best_area = area_ratio
+            best_idx = idx
+        roi_gray = gray[fy : fy + max(1, fh // 2), fx : fx + fw]
+        eyes = eye_cascade.detectMultiScale(roi_gray, scaleFactor=1.1, minNeighbors=3, minSize=(12, 12))
+        eyes_open = len(eyes) > 0 or area_ratio < 0.03
+        eye_val = 0.82 if eyes_open else 0.35
+        bbox = FaceBoundingBox(
+            x_min=round(fx / max(1, w), 4),
+            y_min=round(fy / max(1, h), 4),
+            x_max=round((fx + fw) / max(1, w), 4),
+            y_max=round((fy + fh) / max(1, h), 4),
+            width_ratio=round(fw / max(1, w), 4),
+            height_ratio=round(fh / max(1, h), 4),
+            area_ratio=round(area_ratio, 4),
+            center_x=round((fx + fw / 2.0) / max(1, w), 4),
+            center_y=round((fy + fh / 2.0) / max(1, h), 4),
+            pixel_x=int(fx),
+            pixel_y=int(fy),
+            pixel_width=int(fw),
+            pixel_height=int(fh),
+        )
+        expr = ExpressionAnalysis(
+            primary_expression="smiling" if eyes_open else "eyes closed/blink",
+            tags=["smiling"] if eyes_open else ["eyes closed/blink"],
+            expression_appeal_score=74.0 if eyes_open else 48.0,
+            is_blink=not eyes_open,
+            is_mid_speech=False,
+            signals=ExpressionSignals(0.5, 0.0, 0.1, 0.0, 0.2, 0.1, eye_val),
+        )
+        jaw = JawlineAnalysis(
+            jawline_score=64.0,
+            angle_note="clear face framing",
+            metrics=JawlineMetrics(64.0, 64.0, 75.0, 64.0, 64.0, 70.0, 64.0, 120.0, 20.0),
+        )
+        faces.append(
+            DetectedFace(
+                face_index=idx,
+                is_main_subject=False,
+                subject_score=round(min(100.0, 55.0 + area_ratio * 200.0), 2),
+                landmark_count=0,
+                landmarks_468=[],
+                head_pose=HeadPose(0.0, 0.0, 0.0),
+                eye_openness=eye_val,
+                left_eye_openness=eye_val,
+                right_eye_openness=eye_val,
+                eyes_open=eyes_open,
+                face_size_ratio=bbox.area_ratio,
+                face_size_pct=round(bbox.area_ratio * 100.0, 2),
+                face_visibility=1.0,
+                clipped_edges=[],
+                bounding_box=bbox,
+                expression=expr,
+                jawline=jaw,
+            )
+        )
+
+    final_faces = [
+        DetectedFace(
+            **{**f.__dict__, "is_main_subject": (i == best_idx)}
+        )
+        for i, f in enumerate(faces)
+    ]
+    return FaceAnalysisResult(
+        has_face=True,
+        face_count=len(final_faces),
+        eligible_for_body_pose=True,
+        main_subject_index=best_idx,
+        main_face=final_faces[best_idx],
+        faces=final_faces,
+    )
+
+
 def analyze_frames_faces(
     frame_items: list[tuple[str, Path]],
     max_faces: int = 5,
@@ -492,11 +596,14 @@ def analyze_frames_faces(
             bgr = bgr_cache.get(fid)
             if bgr is None:
                 bgr = load_bgr_for_inference(img_path, max_dim=1080)
-            landmarker = get_cached_thread_resource(
-                ("face_landmarker", max_faces),
-                lambda: _create_landmarker(max_faces=max_faces),
-            )
-            res = _analyze_bgr_with_landmarker(bgr, landmarker)
+            if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1":
+                res = _analyze_bgr_lightweight_haar(bgr)
+            else:
+                landmarker = get_cached_thread_resource(
+                    ("face_landmarker", max_faces),
+                    lambda: _create_landmarker(max_faces=max_faces),
+                )
+                res = _analyze_bgr_with_landmarker(bgr, landmarker)
         except JobCancelledError:
             raise
         except Exception as exc:
