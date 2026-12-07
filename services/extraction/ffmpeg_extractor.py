@@ -34,7 +34,7 @@ MAX_FRAMES_PER_VIDEO = max(
     int(
         os.environ.get(
             "FRAVI_MAX_FRAMES_PER_VIDEO",
-            "60" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "120",
+            "28" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "120",
         )
     ),
 )
@@ -310,7 +310,8 @@ def _codec_args(image_format: ImageFormat) -> list[str]:
         # Fast lossless compression level 1 cuts 1080p PNG write time by ~3x while staying 100% lossless
         return ["-c:v", "png", "-compression_level", "1"]
     if image_format == "jpg":
-        return ["-c:v", "mjpeg", "-q:v", "1", "-qmin", "1", "-qmax", "1"]
+        q = "3" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "1"
+        return ["-c:v", "mjpeg", "-q:v", q, "-qmin", q, "-qmax", q]
     raise ValueError(f"Unsupported image format: {image_format}")
 
 
@@ -495,9 +496,12 @@ def extract_frames(
             )
             on_progress("extracting_fps", 12, msg, 0)
 
+        is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
+        run_keyframes = include_keyframes and not is_lightweight
+
         progress_state = {
             "fps_ratio": 0.0,
-            "key_ratio": 0.0 if include_keyframes else 1.0,
+            "key_ratio": 0.0 if run_keyframes else 1.0,
             "fps_n": 0,
             "key_n": 0,
         }
@@ -509,12 +513,12 @@ def extract_frames(
             with prog_lock:
                 combined = (
                     0.70 * progress_state["fps_ratio"] + 0.30 * progress_state["key_ratio"]
-                    if include_keyframes
+                    if run_keyframes
                     else progress_state["fps_ratio"]
                 )
                 seen = int(progress_state["fps_n"] + progress_state["key_n"])
             pct = 12 + int(combined * 76)
-            on_progress("extracting_fps", pct, "pulling native frames & keyframes…", seen)
+            on_progress("extracting_fps", pct, "pulling native frames…", seen)
 
         def _fps_cb(ratio: float, frames_seen: int) -> None:
             with prog_lock:
@@ -536,12 +540,12 @@ def extract_frames(
         # Cap sampling so we never exceed MAX_FRAMES_PER_VIDEO on long clips
         effective_sample_fps = sample_fps
         if effective_duration > 0 and effective_duration * sample_fps > MAX_FRAMES_PER_VIDEO:
-            effective_sample_fps = max(0.5, (MAX_FRAMES_PER_VIDEO * 0.85) / effective_duration)
+            effective_sample_fps = max(0.5, (MAX_FRAMES_PER_VIDEO * 0.90) / effective_duration)
 
         fps_cap = MAX_FRAMES_PER_VIDEO
         key_cap = max(12, MAX_FRAMES_PER_VIDEO // 3)
 
-        if include_keyframes and MAX_CONCURRENT_FFMPEG >= 2:
+        if run_keyframes and MAX_CONCURRENT_FFMPEG >= 2:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_fps = pool.submit(
                     _run_ffmpeg_pass,
@@ -584,7 +588,7 @@ def extract_frames(
                 trim_seconds=trim_to,
                 max_frames=fps_cap,
             )
-            if include_keyframes:
+            if run_keyframes:
                 key_frames = _run_ffmpeg_pass(
                     ffmpeg_path=ffmpeg_path,
                     video_path=video_path,

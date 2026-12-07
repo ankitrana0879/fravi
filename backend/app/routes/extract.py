@@ -415,12 +415,17 @@ def _run_extraction_worker(
             def _prep_frame_and_thumb(item: tuple[str, Path]) -> tuple[str, np.ndarray]:
                 fid, fpath = item
                 try:
-                    bgr = load_bgr_for_inference(fpath, max_dim=720 if is_lightweight else 1080)
+                    bgr = load_bgr_for_inference(fpath, max_dim=480 if is_lightweight else 1080)
                 except Exception as exc:
                     logger.warning("[job=%s] image read fallback frame=%s: %s", job_id, fid, exc)
-                    bgr = np.full((540, 960, 3), 80, dtype=np.uint8)
+                    bgr = np.full((480, 480, 3), 80, dtype=np.uint8)
                 try:
-                    generate_frame_thumbnail(fpath, thumbs_dir / f"{fid}.jpg", max_dim=600)
+                    generate_frame_thumbnail(
+                        fpath,
+                        thumbs_dir / f"{fid}.jpg",
+                        max_dim=480 if is_lightweight else 600,
+                        preloaded_bgr=bgr if is_lightweight else None,
+                    )
                 except Exception as exc:
                     logger.warning("[job=%s] thumb fallback frame=%s: %s", job_id, fid, exc)
                 return fid, bgr
@@ -658,9 +663,11 @@ def _run_extraction_worker(
                     "total_kept": total_kept,
                 },
             )
-            if is_lightweight:
+            if is_lightweight and (start + 1) % 8 == 0:
                 del preloaded_bgrs
                 gc.collect()
+            elif is_lightweight:
+                del preloaded_bgrs
 
         if all_clip_embeddings:
             cache_ids = list(all_clip_embeddings.keys())

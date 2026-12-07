@@ -65,27 +65,44 @@ def downscale_bgr_max_dim(bgr: np.ndarray, max_dim: int = 1080) -> np.ndarray:
     return cv2.resize(bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
 
 
-def load_bgr_for_inference(image_path: Path, max_dim: int = 1080) -> np.ndarray:
-    """Decode frame image and optionally downscale cleanly for rapid vision inference."""
-    effective_max = min(max_dim, 720) if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else max_dim
-    bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+def _fast_imread_bgr(image_path: Path, target_max_dim: int) -> np.ndarray:
+    """Read an image quickly, using libjpeg reduced-resolution decode for large JPEGs."""
+    flags = cv2.IMREAD_COLOR
+    if image_path.suffix.lower() in {".jpg", ".jpeg"} and target_max_dim <= 720:
+        try:
+            size_bytes = image_path.stat().st_size
+            if size_bytes >= 1_200_000:
+                flags = cv2.IMREAD_REDUCED_COLOR_4
+            elif size_bytes >= 450_000:
+                flags = cv2.IMREAD_REDUCED_COLOR_2
+        except OSError:
+            pass
+    bgr = cv2.imread(str(image_path), flags)
+    if bgr is None and flags != cv2.IMREAD_COLOR:
+        bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
     if bgr is None:
         raise ValueError(f"Unable to read frame image: {image_path}")
+    return bgr
+
+
+def load_bgr_for_inference(image_path: Path, max_dim: int = 1080) -> np.ndarray:
+    """Decode frame image and optionally downscale cleanly for rapid vision inference."""
+    effective_max = min(max_dim, 480) if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else max_dim
+    bgr = _fast_imread_bgr(image_path, effective_max)
     return downscale_bgr_max_dim(bgr, max_dim=effective_max)
 
 
 def generate_frame_thumbnail(
     image_path: Path,
     thumb_path: Path,
-    max_dim: int = 600,
-    jpeg_quality: int = 86,
+    max_dim: int = 480,
+    jpeg_quality: int = 84,
+    preloaded_bgr: np.ndarray | None = None,
 ) -> Path:
     """Write a fast grid-sized JPEG thumbnail while leaving original resolution untouched."""
     if thumb_path.is_file():
         return thumb_path
-    bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
-    if bgr is None:
-        raise ValueError(f"Unable to read frame for thumbnail: {image_path}")
+    bgr = preloaded_bgr if preloaded_bgr is not None else _fast_imread_bgr(image_path, max_dim)
     resized = downscale_bgr_max_dim(bgr, max_dim=max_dim)
     thumb_path.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(thumb_path), resized, [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality])

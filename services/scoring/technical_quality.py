@@ -14,7 +14,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from services.analysis._runtime import downscale_bgr_max_dim
+from services.analysis._runtime import downscale_bgr_max_dim, load_bgr_for_inference
 from services.queue.job_queue import JobCancelledError
 
 
@@ -236,13 +236,15 @@ def evaluate_frame_quality(image_path: Path) -> tuple[float, FrameQualityMetrics
     Evaluates metrics on a max-1080p working copy so 4K/8K frames have consistent spatial
     frequency scales and fast CPU evaluation, leaving originals untouched.
     """
-    bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
-    if bgr is None:
-        raise ValueError(f"Unable to read frame image: {image_path}")
-
-    max_dim = 720 if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else 1080
-    working_bgr = downscale_bgr_max_dim(bgr, max_dim=max_dim)
-    del bgr
+    is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
+    if is_lightweight:
+        working_bgr = load_bgr_for_inference(image_path, max_dim=480)
+    else:
+        bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise ValueError(f"Unable to read frame image: {image_path}")
+        working_bgr = downscale_bgr_max_dim(bgr, max_dim=1080)
+        del bgr
     gray = cv2.cvtColor(working_bgr, cv2.COLOR_BGR2GRAY)
 
     blur_score, lap_var = _score_blur(gray)
@@ -333,9 +335,9 @@ def filter_and_cluster_frames(
     workers = 1 if is_lightweight else min(10, max(2, os.cpu_count() or 4))
     if workers == 1 or len(frame_items) <= 2:
         scored = []
-        for item in frame_items:
+        for idx, item in enumerate(frame_items):
             scored.append(_eval_one(item))
-            if is_lightweight:
+            if is_lightweight and (idx + 1) % 8 == 0:
                 gc.collect()
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
