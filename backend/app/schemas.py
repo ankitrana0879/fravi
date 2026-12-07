@@ -782,6 +782,7 @@ class JobMetadata(BaseModel):
     expires_at: str | None = None
     extraction: ExtractionProgressResponse | None = None
     last_extract_options: ExtractRequest | None = None
+    recovery_attempts: int = 0
 
 
 class PrivacyCardSchema(BaseModel):

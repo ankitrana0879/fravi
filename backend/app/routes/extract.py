@@ -938,11 +938,13 @@ def _enqueue_job(
     video_path: Path,
     options: ExtractRequest,
     message: str = "queued in background worker…",
+    initial_progress: int = 2,
+    increment_recovery: bool = False,
 ) -> ExtractionProgressResponse:
     initial_state = ExtractionProgressResponse(
         job_id=job_id,
         status="queued",
-        progress=2,
+        progress=max(2, min(95, initial_progress)),
         message=message,
         frames_extracted=0,
         sample_fps=options.sample_fps,
@@ -952,6 +954,11 @@ def _enqueue_job(
         cancelled=False,
         can_retry=False,
     )
+    if increment_recovery and job_file.is_file():
+        raw = json.loads(job_file.read_text(encoding="utf-8"))
+        job = JobMetadata(**raw)
+        job.recovery_attempts = int(job.recovery_attempts) + 1
+        _write_job_file_atomic(job_file, job)
     _persist_job_progress(job_file, initial_state, save_options=options)
     output_dir = FRAMES_DIR / job_id
     JOB_QUEUE.enqueue(job_id, _run_extraction_worker, job_id, job_file, video_path, output_dir, options)
@@ -1014,9 +1021,16 @@ def recover_unfinished_jobs_on_startup(auto_resume: bool = True) -> dict[str, st
             include_keyframes=True,
             image_format=DEFAULT_IMAGE_FORMAT,
         )
-        if auto_resume and video_path.is_file():
+        if auto_resume and video_path.is_file() and job.recovery_attempts < 1:
+            prev_pct = max(
+                56 if manifest_file.is_file() else 2,
+                job.extraction.progress if job.extraction else 2,
+            )
             logger.info(
-                "[job=%s] recovering unfinished job (was %s) from last checkpoint", job_id, job.status
+                "[job=%s] recovering unfinished job once (was %s, progress=%d%%)",
+                job_id,
+                job.status,
+                prev_pct,
             )
             _enqueue_job(
                 job_id,
@@ -1024,35 +1038,47 @@ def recover_unfinished_jobs_on_startup(auto_resume: bool = True) -> dict[str, st
                 video_path,
                 opts,
                 message="the server restarted, resuming from last checkpoint…",
+                initial_progress=prev_pct,
+                increment_recovery=True,
             )
             outcomes[job_id] = "resumed"
         else:
             can_retry = video_path.is_file()
+            already_retried = job.recovery_attempts >= 1
             reason = (
-                "Server restarted mid-job; retry to resume."
-                if can_retry
-                else "Server restarted mid-job and source video is no longer available."
+                "Server ran out of memory processing this video. Try a shorter clip."
+                if already_retried
+                else (
+                    "Server restarted mid-job; retry to resume."
+                    if can_retry
+                    else "Server restarted mid-job and source video is no longer available."
+                )
             )
+            final_status = "failed" if already_retried else "interrupted"
             interrupted_state = (
                 job.extraction
                 or ExtractionProgressResponse(
                     job_id=job_id,
-                    status="interrupted",
+                    status=final_status,
                     progress=0,
-                    message="the server restarted mid-job",
+                    message="something went wrong on our side, try again",
                     sample_fps=opts.sample_fps,
                     image_format=opts.image_format,
                 )
             ).model_copy(
                 update={
-                    "status": "interrupted",
-                    "message": "the server restarted mid-job",
+                    "status": final_status,
+                    "message": (
+                        "something went wrong on our side, try again"
+                        if already_retried
+                        else "the server restarted mid-job"
+                    ),
                     "can_retry": can_retry,
                     "error": reason,
                 }
             )
             _persist_job_progress(job_file, interrupted_state)
-            outcomes[job_id] = "interrupted"
+            outcomes[job_id] = final_status
 
     return outcomes
 

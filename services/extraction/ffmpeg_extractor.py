@@ -29,7 +29,15 @@ def _default_max_duration() -> float:
 
 
 MAX_VIDEO_DURATION_SECONDS = _default_max_duration()
-MAX_FRAMES_PER_VIDEO = max(16, int(os.environ.get("FRAVI_MAX_FRAMES_PER_VIDEO", "120")))
+MAX_FRAMES_PER_VIDEO = max(
+    16,
+    int(
+        os.environ.get(
+            "FRAVI_MAX_FRAMES_PER_VIDEO",
+            "60" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "120",
+        )
+    ),
+)
 FFMPEG_THREADS = max(1, int(os.environ.get("FRAVI_FFMPEG_THREADS", "1")))
 MAX_CONCURRENT_FFMPEG = max(1, int(os.environ.get("FRAVI_MAX_CONCURRENT_FFMPEG", "1")))
 _FFMPEG_SEMAPHORE = threading.Semaphore(MAX_CONCURRENT_FFMPEG)
@@ -333,6 +341,8 @@ def _run_ffmpeg_pass(
         "-hide_banner",
         "-y",
         "-threads",
+        str(FFMPEG_THREADS),
+        "-filter_threads",
         str(FFMPEG_THREADS),
         *trim_args,
         "-i",

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 
+import cv2
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -52,6 +54,8 @@ async def _periodic_retention_sweep() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     """Ensure local storage directories exist, sweep expired files on boot, and schedule 24h cleanup."""
+    if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1":
+        cv2.setNumThreads(1)
     ensure_storage_dirs()
     purge_expired_data(
         uploads_dir=UPLOADS_DIR,

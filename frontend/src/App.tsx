@@ -242,19 +242,45 @@ export function App() {
     }
   };
 
+  const highestProgressRef = useRef<{ jobId: string; progress: number }>({
+    jobId: "",
+    progress: 0,
+  });
+
   const markProgressActivity = (
     next: ExtractionProgressResponse,
     frameCount?: number,
   ) => {
     const count = frameCount ?? liveFrames.length;
-    const sig = `${next.status}|${next.progress}|${next.frames_extracted}|${count}`;
+    let effectiveProgress = next.progress;
+    if (
+      highestProgressRef.current.jobId === next.job_id &&
+      next.status !== "completed" &&
+      next.status !== "failed" &&
+      next.status !== "cancelled"
+    ) {
+      effectiveProgress = Math.max(
+        highestProgressRef.current.progress,
+        next.progress,
+      );
+    }
+    highestProgressRef.current = {
+      jobId: next.job_id,
+      progress: effectiveProgress,
+    };
+    const monotonicNext =
+      effectiveProgress === next.progress
+        ? next
+        : { ...next, progress: effectiveProgress };
+
+    const sig = `${monotonicNext.status}|${monotonicNext.progress}|${monotonicNext.frames_extracted}|${count}`;
     if (sig !== lastProgressSigRef.current) {
       lastProgressSigRef.current = sig;
       lastProgressTimestampRef.current = Date.now();
       setStallStatus("none");
       setAlbumError(null);
     }
-    setExtractionProgress(next);
+    setExtractionProgress(monotonicNext);
   };
 
   useEffect(() => {

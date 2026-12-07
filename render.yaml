@@ -14,7 +14,7 @@ services:
       - key: FRAVI_MAX_DURATION_SECONDS
         value: "60.0"
       - key: FRAVI_MAX_FRAMES_PER_VIDEO
-        value: "120"
+        value: "60"
       - key: FRAVI_FFMPEG_THREADS
         value: "1"
       - key: FRAVI_MAX_CONCURRENT_FFMPEG
