@@ -12,10 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import cv2
-import mediapipe as mp
 import numpy as np
-from mediapipe.tasks.python import BaseOptions
-from mediapipe.tasks.python import vision
 
 from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
 from services.queue.job_queue import JobCancelledError
@@ -172,7 +169,9 @@ def ensure_pose_landmarker_model(model_path: Path = _DEFAULT_POSE_MODEL_PATH) ->
     return model_path
 
 
-def _create_pose_landmarker() -> vision.PoseLandmarker:
+def _create_pose_landmarker() -> Any:
+    from mediapipe.tasks.python import BaseOptions, vision
+
     model_path = ensure_pose_landmarker_model()
     options = vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(model_path)),
@@ -492,8 +491,10 @@ def _compute_pose_metrics(
 
 def _analyze_bgr_with_pose_landmarker(
     bgr: np.ndarray,
-    landmarker: vision.PoseLandmarker,
+    landmarker: Any,
 ) -> BodyPoseResult:
+    import mediapipe as mp
+
     height, width = bgr.shape[:2]
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
     mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)

@@ -12,10 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import cv2
-import mediapipe as mp
 import numpy as np
-from mediapipe.tasks.python import BaseOptions
-from mediapipe.tasks.python import vision
 
 from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
 from .body_pose import BodyPoseResult, PoseKeypoint
@@ -177,7 +174,9 @@ def ensure_hand_landmarker_model(model_path: Path = _DEFAULT_HAND_MODEL_PATH) ->
     return model_path
 
 
-def _create_hand_landmarker(max_hands: int = 2) -> vision.HandLandmarker:
+def _create_hand_landmarker(max_hands: int = 2) -> Any:
+    from mediapipe.tasks.python import BaseOptions, vision
+
     model_path = ensure_hand_landmarker_model()
     options = vision.HandLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(model_path)),
@@ -659,8 +658,10 @@ def classify_hand_gestures(
 
 def _extract_hands_with_landmarker(
     bgr: np.ndarray,
-    landmarker: vision.HandLandmarker,
+    landmarker: Any,
 ) -> list[DetectedHand]:
+    import mediapipe as mp
+
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
     mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
     result = landmarker.detect(mp_image)

@@ -13,12 +13,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 import cv2
-import mediapipe as mp
 import numpy as np
 from .expression import ExpressionAnalysis, ExpressionSignals, analyze_face_expression
 from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
-from mediapipe.tasks.python import BaseOptions
-from mediapipe.tasks.python import vision
 
 from services.queue.job_queue import JobCancelledError
 from services.scoring.jawline import JawlineAnalysis, JawlineMetrics, score_frame_jawline
@@ -137,7 +134,9 @@ def ensure_face_landmarker_model(model_path: Path = _DEFAULT_MODEL_PATH) -> Path
     return model_path
 
 
-def _create_landmarker(max_faces: int = 5) -> vision.FaceLandmarker:
+def _create_landmarker(max_faces: int = 5) -> Any:
+    from mediapipe.tasks.python import BaseOptions, vision
+
     model_path = ensure_face_landmarker_model()
     options = vision.FaceLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(model_path)),
@@ -324,8 +323,10 @@ def _compute_bbox_and_visibility(
 
 def _analyze_bgr_with_landmarker(
     bgr: np.ndarray,
-    landmarker: vision.FaceLandmarker,
+    landmarker: Any,
 ) -> FaceAnalysisResult:
+    import mediapipe as mp
+
     height, width = bgr.shape[:2]
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
     mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
