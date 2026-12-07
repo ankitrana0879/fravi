@@ -12,7 +12,7 @@ RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://localhost:6379
 celery_app: Any = None
 
 if importlib.util.find_spec("celery") is not None:
-    from celery import Celery
+    from celery import Celery  # pyright: ignore[reportMissingImports]
 
     celery_app = Celery("fravi", broker=BROKER_URL, backend=RESULT_BACKEND)
     celery_app.conf.update(

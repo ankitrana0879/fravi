@@ -41,7 +41,7 @@ def _patch_storage(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 
 def _generate_clip(path: Path, *, width: int, height: int, luma: int) -> None:
-    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 12.0, (width, height))
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"mp4v"), 12.0, (width, height))
     assert writer.isOpened()
     for i in range(24):
         frame = np.full((height, width, 3), luma, dtype=np.uint8)
