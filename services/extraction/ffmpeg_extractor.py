@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path
-from typing import Callable, Literal
+from typing import Callable, Iterator, Literal
 
 from services.queue.job_queue import JobCancelledError
 
@@ -22,7 +22,16 @@ ImageFormat = Literal["png", "jpg"]
 OrientationType = Literal["vertical", "horizontal", "square"]
 ProgressCallback = Callable[[str, int, str, int], None]
 
-MAX_VIDEO_DURATION_SECONDS = float(os.environ.get("FRAVI_MAX_DURATION_SECONDS", "90.0"))
+def _default_max_duration() -> float:
+    default = "60.0" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "90.0"
+    return float(os.environ.get("FRAVI_MAX_DURATION_SECONDS", default))
+
+
+MAX_VIDEO_DURATION_SECONDS = _default_max_duration()
+MAX_FRAMES_PER_VIDEO = max(16, int(os.environ.get("FRAVI_MAX_FRAMES_PER_VIDEO", "120")))
+FFMPEG_THREADS = max(1, int(os.environ.get("FRAVI_FFMPEG_THREADS", "1")))
+MAX_CONCURRENT_FFMPEG = max(1, int(os.environ.get("FRAVI_MAX_CONCURRENT_FFMPEG", "1")))
+_FFMPEG_SEMAPHORE = threading.Semaphore(MAX_CONCURRENT_FFMPEG)
 _SHOWINFO_RE = re.compile(r"n:\s*(\d+).*?pts_time:([0-9]+(?:\.[0-9]+)?).*?s:(\d+)x(\d+)")
 
 
@@ -314,12 +323,14 @@ def _run_ffmpeg_pass(
     on_ffmpeg_progress: Callable[[float, int], None] | None = None,
     cancel_event: threading.Event | None = None,
     trim_seconds: float | None = None,
+    max_frames: int | None = None,
 ) -> list[tuple[Path, float]]:
-    """Run one FFmpeg extraction pass with multithreaded decode and cancellation support."""
+    """Run one FFmpeg extraction pass with bounded threads and cancellation support."""
     if cancel_event and cancel_event.is_set():
         raise JobCancelledError("Extraction cancelled by user.")
 
     trim_args = ["-t", f"{trim_seconds:.3f}"] if trim_seconds and trim_seconds > 0 else []
+    max_frame_args = ["-frames:v", str(max_frames)] if max_frames and max_frames > 0 else []
     effective_duration = (
         min(duration_seconds, trim_seconds) if trim_seconds and duration_seconds > 0 else duration_seconds
     )
@@ -329,7 +340,7 @@ def _run_ffmpeg_pass(
         "-hide_banner",
         "-y",
         "-threads",
-        "0",
+        str(FFMPEG_THREADS),
         *trim_args,
         "-i",
         str(video_path),
@@ -340,6 +351,7 @@ def _run_ffmpeg_pass(
         vf_filter,
         "-fps_mode",
         "vfr",
+        *max_frame_args,
         *_codec_args(image_format),
         "-progress",
         "pipe:1",
@@ -347,69 +359,72 @@ def _run_ffmpeg_pass(
         str(output_pattern),
     ]
 
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-    timestamps_by_index: dict[int, float] = {}
-    stderr_lines: list[str] = []
-
-    def _read_stderr() -> None:
-        assert proc.stderr is not None
-        for line in proc.stderr:
-            stderr_lines.append(line)
-            match = _SHOWINFO_RE.search(line)
-            if match:
-                frame_num = int(match.group(1))
-                pts_time = float(match.group(2))
-                timestamps_by_index[frame_num] = pts_time
-
-    stderr_thread = threading.Thread(target=_read_stderr, daemon=True)
-    stderr_thread.start()
-
-    current_frames = 0
-    assert proc.stdout is not None
-    for raw_line in proc.stdout:
+    with _FFMPEG_SEMAPHORE:
         if cancel_event and cancel_event.is_set():
-            proc.terminate()
-            try:
-                proc.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-            stderr_thread.join(timeout=2)
-            raise JobCancelledError("Extraction cancelled during frame decode.")
+            raise JobCancelledError("Extraction cancelled by user.")
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
 
-        line = raw_line.strip()
-        if line.startswith("frame="):
-            try:
-                current_frames = int(line.split("=", 1)[1].strip())
-            except ValueError:
-                pass
-        elif line.startswith("out_time_us="):
-            if on_ffmpeg_progress and effective_duration > 0:
+        timestamps_by_index: dict[int, float] = {}
+        stderr_lines: list[str] = []
+
+        def _read_stderr() -> None:
+            assert proc.stderr is not None
+            for line in proc.stderr:
+                stderr_lines.append(line)
+                match = _SHOWINFO_RE.search(line)
+                if match:
+                    frame_num = int(match.group(1))
+                    pts_time = float(match.group(2))
+                    timestamps_by_index[frame_num] = pts_time
+
+        stderr_thread = threading.Thread(target=_read_stderr, daemon=True)
+        stderr_thread.start()
+
+        current_frames = 0
+        assert proc.stdout is not None
+        for raw_line in proc.stdout:
+            if cancel_event and cancel_event.is_set():
+                proc.terminate()
                 try:
-                    out_us = int(line.split("=", 1)[1].strip())
-                    ratio = min(1.0, max(0.0, (out_us / 1_000_000.0) / effective_duration))
-                    on_ffmpeg_progress(ratio, current_frames)
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                stderr_thread.join(timeout=2)
+                raise JobCancelledError("Extraction cancelled during frame decode.")
+
+            line = raw_line.strip()
+            if line.startswith("frame="):
+                try:
+                    current_frames = int(line.split("=", 1)[1].strip())
                 except ValueError:
                     pass
-        elif line == "progress=end" and on_ffmpeg_progress:
-            on_ffmpeg_progress(1.0, current_frames)
+            elif line.startswith("out_time_us="):
+                if on_ffmpeg_progress and effective_duration > 0:
+                    try:
+                        out_us = int(line.split("=", 1)[1].strip())
+                        ratio = min(1.0, max(0.0, (out_us / 1_000_000.0) / effective_duration))
+                        on_ffmpeg_progress(ratio, current_frames)
+                    except ValueError:
+                        pass
+            elif line == "progress=end" and on_ffmpeg_progress:
+                on_ffmpeg_progress(1.0, current_frames)
 
-    stderr_thread.join(timeout=5)
-    return_code = proc.wait()
-    if cancel_event and cancel_event.is_set():
-        raise JobCancelledError("Extraction cancelled by user.")
-    if return_code != 0:
-        tail = "".join(stderr_lines[-15:]).strip()
-        raise CorruptedVideoError(
-            f"oof, FFmpeg couldn't decode parts of this clip 🧩 ({tail or f'exit {return_code}'})"
-        )
+        stderr_thread.join(timeout=5)
+        return_code = proc.wait()
+        if cancel_event and cancel_event.is_set():
+            raise JobCancelledError("Extraction cancelled by user.")
+        if return_code != 0:
+            tail = "".join(stderr_lines[-15:]).strip()
+            raise CorruptedVideoError(
+                f"oof, FFmpeg couldn't decode parts of this clip 🧩 ({tail or f'exit {return_code}'})"
+            )
 
     ext = image_format
     files = sorted(output_pattern.parent.glob(f"{output_pattern.stem.split('%')[0]}*.{ext}"))
@@ -505,19 +520,33 @@ def extract_frames(
                 progress_state["key_n"] = frames_seen
             _emit_combined()
 
-        if include_keyframes:
+        effective_duration = (
+            min(metadata.duration_seconds, cap_seconds)
+            if cap_seconds > 0 and metadata.duration_seconds > 0
+            else metadata.duration_seconds
+        )
+        # Cap sampling so we never exceed MAX_FRAMES_PER_VIDEO on long clips
+        effective_sample_fps = sample_fps
+        if effective_duration > 0 and effective_duration * sample_fps > MAX_FRAMES_PER_VIDEO:
+            effective_sample_fps = max(0.5, (MAX_FRAMES_PER_VIDEO * 0.85) / effective_duration)
+
+        fps_cap = MAX_FRAMES_PER_VIDEO
+        key_cap = max(12, MAX_FRAMES_PER_VIDEO // 3)
+
+        if include_keyframes and MAX_CONCURRENT_FFMPEG >= 2:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_fps = pool.submit(
                     _run_ffmpeg_pass,
                     ffmpeg_path,
                     video_path,
-                    f"fps={sample_fps},showinfo",
+                    f"fps={effective_sample_fps:.4f},showinfo",
                     fps_dir / f"fps_%06d.{ext}",
                     image_format,
                     metadata.duration_seconds,
                     _fps_cb,
                     cancel_event,
                     trim_to,
+                    fps_cap,
                 )
                 fut_key = pool.submit(
                     _run_ffmpeg_pass,
@@ -530,6 +559,7 @@ def extract_frames(
                     _key_cb,
                     cancel_event,
                     trim_to,
+                    key_cap,
                 )
                 fps_frames = fut_fps.result()
                 key_frames = fut_key.result()
@@ -537,15 +567,30 @@ def extract_frames(
             fps_frames = _run_ffmpeg_pass(
                 ffmpeg_path=ffmpeg_path,
                 video_path=video_path,
-                vf_filter=f"fps={sample_fps},showinfo",
+                vf_filter=f"fps={effective_sample_fps:.4f},showinfo",
                 output_pattern=fps_dir / f"fps_%06d.{ext}",
                 image_format=image_format,
                 duration_seconds=metadata.duration_seconds,
                 on_ffmpeg_progress=_fps_cb,
                 cancel_event=cancel_event,
                 trim_seconds=trim_to,
+                max_frames=fps_cap,
             )
-            key_frames = []
+            if include_keyframes:
+                key_frames = _run_ffmpeg_pass(
+                    ffmpeg_path=ffmpeg_path,
+                    video_path=video_path,
+                    vf_filter="select='eq(pict_type,I)',showinfo",
+                    output_pattern=key_dir / f"key_%06d.{ext}",
+                    image_format=image_format,
+                    duration_seconds=metadata.duration_seconds,
+                    on_ffmpeg_progress=_key_cb,
+                    cancel_event=cancel_event,
+                    trim_seconds=trim_to,
+                    max_frames=key_cap,
+                )
+            else:
+                key_frames = []
 
         if cancel_event and cancel_event.is_set():
             raise JobCancelledError("Extraction cancelled by user.")
@@ -587,9 +632,11 @@ def extract_frames(
                 )
 
         merged.sort(key=lambda item: float(item["timestamp"]))
+        if len(merged) > MAX_FRAMES_PER_VIDEO:
+            step = len(merged) / float(MAX_FRAMES_PER_VIDEO)
+            merged = [merged[int(i * step)] for i in range(MAX_FRAMES_PER_VIDEO)]
 
-        def _finalize_one(idx_item: tuple[int, dict[str, object]]) -> ExtractedFrame:
-            idx, item = idx_item
+        def _finalize_one(idx: int, item: dict[str, object]) -> ExtractedFrame:
             src_path = Path(str(item["src"]))
             frame_id = f"frame_{idx:05d}"
             filename = f"{frame_id}.{ext}"
@@ -617,9 +664,13 @@ def extract_frames(
                 size_bytes=dest_path.stat().st_size,
             )
 
-        workers = min(8, max(2, os.cpu_count() or 4))
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            extracted_frames = list(pool.map(_finalize_one, enumerate(merged, start=1)))
+        def _iter_finalized_frames() -> Iterator[ExtractedFrame]:
+            for idx, item in enumerate(merged, start=1):
+                if cancel_event and cancel_event.is_set():
+                    raise JobCancelledError("Extraction cancelled by user.")
+                yield _finalize_one(idx, item)
+
+        extracted_frames = list(_iter_finalized_frames())
 
     if not extracted_frames:
         raise CorruptedVideoError(

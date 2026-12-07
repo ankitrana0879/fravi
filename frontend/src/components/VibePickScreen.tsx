@@ -11,7 +11,7 @@ const PROCESSING_MESSAGES = [
   "picking the sharpest shots…",
 ];
 
-export type ProcessingStallStatus = "none" | "slow" | "stalled" | "timeout" | "waking";
+export type ProcessingStallStatus = "none" | "slow" | "restarting" | "timeout" | "error";
 
 interface VibePickScreenProps {
   selectedVibeId: string;
@@ -110,30 +110,30 @@ export function VibePickScreen({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [buildingAlbum, onSelectVibe, onShowPhotos, onSkip, selectedVibeId]);
 
-  const pct = Math.min(100, Math.max(0, progress?.progress ?? 2));
-  const failed = progress?.status === "failed" || stallStatus === "timeout";
+  const pct = Math.min(100, Math.max(0, progress?.progress ?? 0));
+  const failed =
+    progress?.status === "failed" ||
+    stallStatus === "timeout" ||
+    stallStatus === "error";
 
   const statusHeadline =
-    stallStatus === "waking"
-      ? "waking up the server, about 30 sec…"
+    stallStatus === "restarting"
+      ? "the server restarted, retrying…"
       : stallStatus === "slow"
         ? "taking longer than usual, hang tight…"
-        : stallStatus === "stalled"
-          ? "taking a bit long — still checking…"
-          : progress?.status === "queued"
-            ? "starting up…"
-            : progress?.message?.trim() || PROCESSING_MESSAGES[msgIdx];
+        : progress?.message?.trim() ||
+          (progress?.status === "queued" ? "starting up…" : PROCESSING_MESSAGES[msgIdx]);
 
   if (failed) {
     const failureDetail =
-      stallStatus === "timeout"
-        ? "processing took too long (over 3 minutes) — u can try again or check out the demo."
+      stallStatus === "timeout" || stallStatus === "error"
+        ? error || "something went wrong on our side, try again"
         : progress?.error?.trim() ||
           error ||
-          "Try picking a different MP4, MOV, or WEBM video from ur camera roll.";
+          "something went wrong on our side, try again";
     return (
       <section className="premium-card empty-album-card" role="alert">
-        <h1 className="screen-title">we couldn&apos;t finish this video</h1>
+        <h1 className="screen-title">something went wrong on our side, try again</h1>
         <p className="screen-subtitle">{failureDetail}</p>
         <div className="vibe-cta-row" style={{ justifyContent: "center" }}>
           <button
@@ -277,16 +277,16 @@ export function VibePickScreen({
         </div>
       </div>
 
-      {(error || stallStatus === "stalled") && (
+      {error && (
         <div className="error-banner" role="alert">
-          <span>{error || "taking longer than usual — u can try again or use the demo"}</span>
+          <span>{error}</span>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <button
               type="button"
               className="btn-secondary"
-              onClick={stallStatus === "stalled" ? (onRetryExtraction ?? onTryAnotherVideo) : onShowPhotos}
+              onClick={onShowPhotos}
             >
-              {stallStatus === "stalled" ? "try again" : "retry"}
+              retry
             </button>
             {onTryDemo && (
               <button type="button" className="btn-secondary" onClick={onTryDemo}>

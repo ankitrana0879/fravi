@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import math
 import os
 import threading
@@ -239,7 +240,9 @@ def evaluate_frame_quality(image_path: Path) -> tuple[float, FrameQualityMetrics
     if bgr is None:
         raise ValueError(f"Unable to read frame image: {image_path}")
 
-    working_bgr = downscale_bgr_max_dim(bgr, max_dim=1080)
+    max_dim = 720 if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else 1080
+    working_bgr = downscale_bgr_max_dim(bgr, max_dim=max_dim)
+    del bgr
     gray = cv2.cvtColor(working_bgr, cv2.COLOR_BGR2GRAY)
 
     blur_score, lap_var = _score_blur(gray)
@@ -329,7 +332,11 @@ def filter_and_cluster_frames(
     is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
     workers = 1 if is_lightweight else min(10, max(2, os.cpu_count() or 4))
     if workers == 1 or len(frame_items) <= 2:
-        scored = [_eval_one(item) for item in frame_items]
+        scored = []
+        for item in frame_items:
+            scored.append(_eval_one(item))
+            if is_lightweight:
+                gc.collect()
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             scored = list(pool.map(_eval_one, frame_items))

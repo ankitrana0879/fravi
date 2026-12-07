@@ -38,6 +38,21 @@ def get_cached_thread_resource(cache_key: tuple[object, ...], factory: Callable[
     return cache[cache_key]  # type: ignore[return-value]
 
 
+def clear_thread_resources() -> None:
+    """Close and release cached MediaPipe/TFLite models on the current thread when idle."""
+    cache: dict[tuple[object, ...], object] | None = getattr(_THREAD_LOCAL, "resources", None)
+    if not cache:
+        return
+    for resource in list(cache.values()):
+        close_fn = getattr(resource, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
+    cache.clear()
+
+
 def downscale_bgr_max_dim(bgr: np.ndarray, max_dim: int = 1080) -> np.ndarray:
     """Return BGR resized proportionally if max(h, w) > max_dim; preserves full accuracy faster."""
     h, w = bgr.shape[:2]

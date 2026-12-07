@@ -24,7 +24,7 @@ from app.config import (
 )
 from app.routes.albums import router as albums_router
 from app.routes.demo import router as demo_router
-from app.routes.extract import router as extract_router
+from app.routes.extract import recover_unfinished_jobs_on_startup, router as extract_router
 from app.routes.health import router as health_router
 from app.routes.privacy import router as privacy_router
 from app.routes.upload import router as upload_router
@@ -59,6 +59,7 @@ async def lifespan(_: FastAPI):
         albums_dir=ALBUMS_DIR,
         retention_hours=RETENTION_HOURS,
     )
+    recover_unfinished_jobs_on_startup(auto_resume=True)
     sweep_task = asyncio.create_task(_periodic_retention_sweep())
     try:
         yield

@@ -69,8 +69,19 @@ from services.analysis import (
     classify_with_pose_library,
     get_pose_library,
 )
-from services.analysis._runtime import generate_frame_thumbnail, load_bgr_for_inference
-from services.extraction import CorruptedVideoError, VideoMetadata, compute_orientation, extract_frames
+from services.analysis._runtime import (
+    clear_thread_resources,
+    generate_frame_thumbnail,
+    load_bgr_for_inference,
+)
+from services.extraction import (
+    CorruptedVideoError,
+    ExtractedFrame,
+    ExtractionResult,
+    VideoMetadata,
+    compute_orientation,
+    extract_frames,
+)
 from services.privacy import strip_biometric_templates
 from services.queue import JOB_QUEUE, JobCancelledError
 from services.scoring import (
@@ -131,6 +142,12 @@ def _load_job_or_404(job_id: str) -> tuple[Path, JobMetadata]:
     return job_file, JobMetadata(**data)
 
 
+def _write_job_file_atomic(job_file: Path, job: JobMetadata) -> None:
+    tmp_path = job_file.with_suffix(".json.tmp")
+    tmp_path.write_text(job.model_dump_json(indent=2), encoding="utf-8")
+    os.replace(tmp_path, job_file)
+
+
 def _persist_job_progress(
     job_file: Path,
     progress_state: ExtractionProgressResponse,
@@ -145,7 +162,7 @@ def _persist_job_progress(
             job.extraction = progress_state
             if save_options is not None:
                 job.last_extract_options = save_options
-            job_file.write_text(job.model_dump_json(indent=2), encoding="utf-8")
+            _write_job_file_atomic(job_file, job)
     JOB_QUEUE.publish_event(progress_state.job_id, "progress", progress_state.model_dump())
 
 
@@ -161,7 +178,14 @@ def _run_extraction_worker(
     device_label = get_device_label()
     queue_name = JOB_QUEUE.backend_name
 
+    last_disk_persist = 0.0
+    last_disk_status = ""
+    last_disk_progress = -1
+
     def _update_fields(**updates: object) -> None:
+        nonlocal last_disk_persist, last_disk_status, last_disk_progress
+        next_state: ExtractionProgressResponse | None = None
+        should_persist = False
         with _PROGRESS_LOCK:
             cur = _PROGRESS_STORE.get(job_id)
             if cur is None:
@@ -169,7 +193,26 @@ def _run_extraction_worker(
             updates.setdefault("elapsed_seconds", round(time.perf_counter() - started_at, 2))
             next_state = cur.model_copy(update=updates)
             _PROGRESS_STORE[job_id] = next_state
-        JOB_QUEUE.publish_event(job_id, "progress", next_state.model_dump())
+
+            now_mono = time.monotonic()
+            if (
+                next_state.status != last_disk_status
+                or abs(next_state.progress - last_disk_progress) >= 4
+                or (now_mono - last_disk_persist) >= 1.5
+            ):
+                should_persist = True
+                last_disk_persist = now_mono
+                last_disk_status = next_state.status
+                last_disk_progress = next_state.progress
+                if job_file.is_file():
+                    raw = json.loads(job_file.read_text(encoding="utf-8"))
+                    job = JobMetadata(**raw)
+                    job.status = next_state.status
+                    job.extraction = next_state
+                    _write_job_file_atomic(job_file, job)
+
+        if next_state is not None:
+            JOB_QUEUE.publish_event(job_id, "progress", next_state.model_dump())
 
     def _on_metadata(meta: VideoMetadata) -> None:
         _update_fields(
@@ -202,25 +245,80 @@ def _run_extraction_worker(
             stage_logs.append(entry)
             logger.info("[job=%s] stage=%s in=%d out=%d %s", job_id, stage, in_count, out_count, extra)
 
-        result = extract_frames(
-            video_path=video_path,
-            output_dir=output_dir,
-            video_id=job_id,
-            sample_fps=options.sample_fps,
-            include_keyframes=options.include_keyframes,
-            image_format=options.image_format,
-            on_progress=_on_progress,
-            on_metadata=_on_metadata,
-            cancel_event=cancel_event,
-        )
-        _record_stage(
-            "extraction",
-            1,
-            len(result.frames),
-            resolution=f"{result.video_metadata.width}x{result.video_metadata.height}",
-            duration_s=result.video_metadata.duration_seconds,
-            was_trimmed=result.was_trimmed,
-        )
+        def _try_resume_extracted_frames() -> ExtractionResult | None:
+            manifest_file = output_dir / "manifest.json"
+            if not manifest_file.is_file():
+                return None
+            try:
+                raw_manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+                raw_frames = raw_manifest.get("frames") or []
+                meta_dict = raw_manifest.get("video_metadata") or {}
+                if not raw_frames or "width" not in meta_dict or "height" not in meta_dict:
+                    return None
+                resumed_frames = [
+                    ExtractedFrame(**f)
+                    for f in raw_frames
+                    if Path(str(f.get("path", ""))).is_file()
+                ]
+                if not resumed_frames:
+                    return None
+                vmeta = VideoMetadata(
+                    width=int(meta_dict["width"]),
+                    height=int(meta_dict["height"]),
+                    coded_width=int(meta_dict.get("coded_width", meta_dict["width"])),
+                    coded_height=int(meta_dict.get("coded_height", meta_dict["height"])),
+                    rotation=int(meta_dict.get("rotation", 0)),
+                    duration_seconds=float(meta_dict.get("duration_seconds", 0.0)),
+                    fps=float(meta_dict.get("fps", 0.0)),
+                    codec_name=str(meta_dict.get("codec_name", "unknown")),
+                    orientation=meta_dict.get("orientation") or compute_orientation(
+                        int(meta_dict["width"]), int(meta_dict["height"])
+                    ),
+                )
+                return ExtractionResult(
+                    video_id=job_id,
+                    output_dir=str(output_dir),
+                    manifest_path=str(manifest_file),
+                    video_metadata=vmeta,
+                    frames=resumed_frames,
+                    fps_frame_count=int(raw_manifest.get("fps_frame_count", len(resumed_frames))),
+                    keyframe_count=int(raw_manifest.get("keyframe_count", 0)),
+                    resolution_verified=bool(raw_manifest.get("resolution_verified", True)),
+                    was_trimmed=bool(raw_manifest.get("was_trimmed", False)),
+                    trimmed_to_seconds=raw_manifest.get("trimmed_to_seconds"),
+                )
+            except Exception:
+                return None
+
+        result = _try_resume_extracted_frames()
+        if result is not None:
+            _on_metadata(result.video_metadata)
+            _record_stage(
+                "extraction_resumed",
+                1,
+                len(result.frames),
+                resolution=f"{result.video_metadata.width}x{result.video_metadata.height}",
+            )
+        else:
+            result = extract_frames(
+                video_path=video_path,
+                output_dir=output_dir,
+                video_id=job_id,
+                sample_fps=options.sample_fps,
+                include_keyframes=options.include_keyframes,
+                image_format=options.image_format,
+                on_progress=_on_progress,
+                on_metadata=_on_metadata,
+                cancel_event=cancel_event,
+            )
+            _record_stage(
+                "extraction",
+                1,
+                len(result.frames),
+                resolution=f"{result.video_metadata.width}x{result.video_metadata.height}",
+                duration_s=result.video_metadata.duration_seconds,
+                was_trimmed=result.was_trimmed,
+            )
 
         _update_fields(
             status="filtering",
@@ -304,7 +402,7 @@ def _run_extraction_worker(
         fire_results: dict[str, dict[str, object]] = {}
         all_clip_embeddings: dict[str, object] = {}
 
-        batch_size = 2 if is_lightweight else 16
+        batch_size = 1 if is_lightweight else 16
         total_kept = len(kept_frame_items)
 
         for start in range(0, total_kept, batch_size):
@@ -506,8 +604,11 @@ def _run_extraction_worker(
                     "fire_dict": fire_res.to_dict(),
                 }
 
-            with ThreadPoolExecutor(max_workers=min(8, max(2, len(batch_items)))) as rule_pool:
-                batch_scored = list(rule_pool.map(_score_rule_and_fire, batch_items))
+            if is_lightweight or len(batch_items) == 1:
+                batch_scored = [_score_rule_and_fire(item) for item in batch_items]
+            else:
+                with ThreadPoolExecutor(max_workers=min(8, max(2, len(batch_items)))) as rule_pool:
+                    batch_scored = list(rule_pool.map(_score_rule_and_fire, batch_items))
 
             batch_meta_list: list[dict[str, object]] = []
             for fid, bundle in batch_scored:
@@ -808,6 +909,11 @@ def _run_extraction_worker(
         _persist_job_progress(job_file, failed_state)
         JOB_QUEUE.publish_event(job_id, "error", failed_state.model_dump())
 
+    finally:
+        if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1":
+            clear_thread_resources()
+            gc.collect()
+
 
 def _enqueue_job(
     job_id: str,
@@ -833,6 +939,97 @@ def _enqueue_job(
     output_dir = FRAMES_DIR / job_id
     JOB_QUEUE.enqueue(job_id, _run_extraction_worker, job_id, job_file, video_path, output_dir, options)
     return initial_state
+
+
+def recover_unfinished_jobs_on_startup(auto_resume: bool = True) -> dict[str, str]:
+    """Scan persisted job files on startup and resume or mark interrupted jobs."""
+    ensure_storage_dirs()
+    outcomes: dict[str, str] = {}
+    for job_file in sorted(JOBS_DIR.glob("*.json")):
+        try:
+            raw = json.loads(job_file.read_text(encoding="utf-8"))
+            job = JobMetadata(**raw)
+        except Exception:
+            continue
+
+        if job.status not in _ACTIVE_STATUSES:
+            continue
+
+        job_id = job.job_id
+        manifest_file = FRAMES_DIR / job_id / "manifest.json"
+        if manifest_file.is_file():
+            try:
+                manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+                if manifest.get("analysis_cached"):
+                    opts = job.last_extract_options or ExtractRequest(
+                        sample_fps=DEFAULT_SAMPLE_FPS,
+                        include_keyframes=True,
+                        image_format=DEFAULT_IMAGE_FORMAT,
+                    )
+                    done_state = (job.extraction or ExtractionProgressResponse(
+                        job_id=job_id,
+                        status="completed",
+                        progress=100,
+                        message="analysis recovered after restart",
+                        sample_fps=opts.sample_fps,
+                        image_format=opts.image_format,
+                    )).model_copy(
+                        update={
+                            "status": "completed",
+                            "progress": 100,
+                            "message": "analysis recovered after restart",
+                            "can_retry": False,
+                            "error": None,
+                        }
+                    )
+                    _persist_job_progress(job_file, done_state)
+                    outcomes[job_id] = "completed"
+                    continue
+            except Exception:
+                pass
+
+        video_path = Path(job.stored_path)
+        opts = job.last_extract_options or ExtractRequest(
+            sample_fps=DEFAULT_SAMPLE_FPS,
+            include_keyframes=True,
+            image_format=DEFAULT_IMAGE_FORMAT,
+        )
+        if auto_resume and video_path.is_file():
+            logger.info("[job=%s] recovering unfinished job (was %s) from last checkpoint", job_id, job.status)
+            _enqueue_job(
+                job_id,
+                job_file,
+                video_path,
+                opts,
+                message="the server restarted, resuming from last checkpoint…",
+            )
+            outcomes[job_id] = "resumed"
+        else:
+            can_retry = video_path.is_file()
+            reason = (
+                "Server restarted mid-job; retry to resume."
+                if can_retry
+                else "Server restarted mid-job and source video is no longer available."
+            )
+            interrupted_state = (job.extraction or ExtractionProgressResponse(
+                job_id=job_id,
+                status="interrupted",
+                progress=0,
+                message="the server restarted mid-job",
+                sample_fps=opts.sample_fps,
+                image_format=opts.image_format,
+            )).model_copy(
+                update={
+                    "status": "interrupted",
+                    "message": "the server restarted mid-job",
+                    "can_retry": can_retry,
+                    "error": reason,
+                }
+            )
+            _persist_job_progress(job_file, interrupted_state)
+            outcomes[job_id] = "interrupted"
+
+    return outcomes
 
 
 @router.post(

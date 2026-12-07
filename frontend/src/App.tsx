@@ -73,8 +73,11 @@ function hasDevQueryFlag(): boolean {
 export function App() {
   const abortRef = useRef<AbortController | null>(null);
   const pollTimerRef = useRef<number | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
+  const retryAttemptRef = useRef<number>(0);
   const eventSourceRef = useRef<EventSource | null>(null);
   const pendingAutoOpenRef = useRef<boolean>(false);
+  const lastUploadedFileRef = useRef<File | null>(null);
 
   const [screen, setScreenState] = useState<Screen>("upload");
   const [isAdvanced, setIsAdvanced] = useState<boolean>(hasDevQueryFlag);
@@ -176,6 +179,11 @@ export function App() {
       window.clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
     }
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    retryAttemptRef.current = 0;
     if (sseWatchdogRef.current !== null) {
       window.clearTimeout(sseWatchdogRef.current);
       sseWatchdogRef.current = null;
@@ -416,11 +424,63 @@ export function App() {
     }
   };
 
+  const RETRY_BACKOFF_MS = [2000, 4000, 8000, 8000, 8000];
+
   const beginExtractionPollingFallback = (jobId: string) => {
-    if (pollTimerRef.current !== null) return;
+    if (pollTimerRef.current !== null || retryTimerRef.current !== null) return;
+
+    const scheduleRestartRetry = () => {
+      if (pollTimerRef.current !== null) {
+        window.clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+      const attempt = retryAttemptRef.current;
+      if (attempt >= RETRY_BACKOFF_MS.length) {
+        stopPolling();
+        setIsProcessing(false);
+        setStallStatus("error");
+        setAlbumError("something went wrong on our side, try again");
+        return;
+      }
+      const delayMs = RETRY_BACKOFF_MS[attempt];
+      retryAttemptRef.current = attempt + 1;
+      setStallStatus("restarting");
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = null;
+        void pollOnce();
+      }, delayMs);
+    };
+
     const pollOnce = async () => {
       try {
         const state = await fetchExtractionProgress(jobId);
+        if (state.status === "interrupted") {
+          if (state.can_retry) {
+            setStallStatus("restarting");
+            try {
+              const resumed = await retryExtraction(jobId, {
+                sample_fps: 2,
+                image_format: "jpg",
+                include_keyframes: true,
+              });
+              retryAttemptRef.current = 0;
+              markProgressActivity(resumed);
+              if (pollTimerRef.current === null) {
+                pollTimerRef.current = window.setInterval(() => {
+                  void pollOnce();
+                }, 1500);
+              }
+              return;
+            } catch {
+              scheduleRestartRetry();
+              return;
+            }
+          }
+          scheduleRestartRetry();
+          return;
+        }
+
+        retryAttemptRef.current = 0;
         markProgressActivity(state);
         if (state.status === "completed") {
           await handleJobCompleted(jobId);
@@ -428,25 +488,25 @@ export function App() {
           stopPolling();
           setIsProcessing(false);
           if (state.status === "failed") {
-            setAlbumError(state.error || state.message || "we couldn't finish this video.");
+            setStallStatus("error");
+            setAlbumError(state.error || state.message || "something went wrong on our side, try again");
           }
+        } else if (pollTimerRef.current === null) {
+          pollTimerRef.current = window.setInterval(() => {
+            void pollOnce();
+          }, 1500);
         }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "";
-        if (msg.includes("404")) {
-          stopPolling();
-          setIsProcessing(false);
-          setStallStatus("stalled");
-          setAlbumError("server restarted — please try again or use demo.");
-        } else {
-          setStallStatus("waking");
-        }
+      } catch {
+        scheduleRestartRetry();
       }
     };
+
     void pollOnce();
-    pollTimerRef.current = window.setInterval(() => {
-      void pollOnce();
-    }, 1500);
+    if (pollTimerRef.current === null && retryTimerRef.current === null) {
+      pollTimerRef.current = window.setInterval(() => {
+        void pollOnce();
+      }, 1500);
+    }
   };
 
   const beginExtractionStream = (jobId: string) => {
@@ -552,24 +612,20 @@ export function App() {
     });
   };
 
-  // Stall detector: 20s -> "taking longer than usual", 60s -> error + retry/demo, 3m -> stop job
+  // Stall detector: 30s -> "taking longer than usual, hang tight…", 90s -> error state
   useEffect(() => {
     if (!isProcessing || !uploadResult?.job_id) return;
     const jobId = uploadResult.job_id;
     const timer = window.setInterval(() => {
       const idleMs = Date.now() - lastProgressTimestampRef.current;
-      if (idleMs >= 180_000) {
+      if (idleMs >= 90_000) {
         stopPolling();
         setIsProcessing(false);
         setStallStatus("timeout");
-        setAlbumError("processing timed out after 3 minutes — u can try again or use the demo.");
+        setAlbumError("something went wrong on our side, try again");
         void cancelExtraction(jobId).catch(() => {});
-      } else if (idleMs >= 60_000) {
-        setStallStatus((prev) => (prev === "waking" ? prev : "stalled"));
-        setAlbumError("processing seems stuck — u can try again or use the demo.");
-        beginExtractionPollingFallback(jobId);
-      } else if (idleMs >= 20_000) {
-        setStallStatus((prev) => (prev === "waking" ? prev : "slow"));
+      } else if (idleMs >= 30_000) {
+        setStallStatus((prev) => (prev === "restarting" ? prev : "slow"));
         beginExtractionPollingFallback(jobId);
       }
     }, 1000);
@@ -579,7 +635,11 @@ export function App() {
   const handleRetryExtraction = async () => {
     const jobId = uploadResult?.job_id;
     if (!jobId) {
-      resetAllWorkflow();
+      if (lastUploadedFileRef.current) {
+        void handlePickAndUpload(lastUploadedFileRef.current);
+      } else {
+        resetAllWorkflow();
+      }
       return;
     }
     setAlbumError(null);
@@ -596,12 +656,18 @@ export function App() {
       markProgressActivity(initial);
       beginExtractionStream(jobId);
     } catch {
-      // Job missing after server restart -> return cleanly to upload screen
-      resetAllWorkflow();
+      if (lastUploadedFileRef.current) {
+        void handlePickAndUpload(lastUploadedFileRef.current);
+      } else {
+        setIsProcessing(false);
+        setStallStatus("error");
+        setAlbumError("something went wrong on our side, try again");
+      }
     }
   };
 
   const handlePickAndUpload = async (file: File) => {
+    lastUploadedFileRef.current = file;
     setUploadError(null);
     setUploadProgress(0);
     setIsUploading(true);

@@ -71,7 +71,7 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
     expect(stalled.length).toBe(5);
   });
 
-  it("shows try again and use demo instead on 60s stall and 3m timeout", () => {
+  it("shows try again and use demo instead on error and 90s timeout", () => {
     const onRetry = vi.fn();
     const onDemo = vi.fn();
 
@@ -79,20 +79,20 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
       <VibePickScreen
         selectedVibeId="best"
         customText=""
-        isProcessing={true}
+        isProcessing={false}
         progress={{
           job_id: "job1",
-          status: "queued",
-          progress: 2,
-          message: "starting up…",
+          status: "failed",
+          progress: 6,
+          message: "failed",
           frames_extracted: 0,
           sample_fps: 2,
           image_format: "jpg",
         } as unknown as ExtractionProgressResponse}
-        stallStatus="stalled"
+        stallStatus="error"
         buildingAlbum={false}
         queuedAutoOpen={false}
-        error="processing seems stuck — u can try again or use the demo."
+        error="something went wrong on our side, try again"
         isAdvanced={false}
         onSelectVibe={vi.fn()}
         onChangeCustomText={vi.fn()}
@@ -119,7 +119,7 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
         stallStatus="timeout"
         buildingAlbum={false}
         queuedAutoOpen={false}
-        error="timed out"
+        error="something went wrong on our side, try again"
         isAdvanced={false}
         onSelectVibe={vi.fn()}
         onChangeCustomText={vi.fn()}
@@ -132,7 +132,7 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
       />
     );
 
-    expect(screen.getByText(/processing took too long/i)).toBeTruthy();
+    expect(screen.getAllByText(/something went wrong on our side, try again/i).length).toBeGreaterThan(0);
   });
 
   it("falls back to polling when SSE fails and completes end to end", async () => {
@@ -289,5 +289,155 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
     expect(pollSpy).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: /download all/i })).toBeTruthy();
     expect(screen.getByLabelText("View photo 1 full size")).toBeTruthy();
+  });
+
+  it("never shows waking up mid-job when polling fails, retries 5 times, and triggers 30s/90s stall detector", async () => {
+    vi.useFakeTimers();
+
+    class QuietEventSource {
+      listeners: Record<string, Array<(ev: Event) => void>> = {};
+      addEventListener(type: string, cb: (ev: Event) => void) {
+        this.listeners[type] = this.listeners[type] ?? [];
+        this.listeners[type].push(cb);
+      }
+      close() {}
+    }
+
+    vi.stubGlobal("EventSource", QuietEventSource);
+    vi.spyOn(client, "fetchHealth").mockResolvedValue({
+      status: "ok",
+      service: "fravi-api",
+      version: "0.1.0",
+      max_upload_mb: 500,
+      allowed_formats: ["MP4", "MOV", "WEBM"],
+      storage_ready: true,
+      ffmpeg: { available: true, binary_path: "ffmpeg", version: "6.0" },
+    } as unknown as HealthResponse);
+    vi.spyOn(client, "fetchPoseLibrary").mockResolvedValue([]);
+    vi.spyOn(client, "uploadVideo").mockResolvedValue({
+      job_id: "job_stall",
+      filename: "clip.mp4",
+      stored_filename: "job_stall.mp4",
+      format: "MP4",
+      size_bytes: 1024,
+      content_type: "video/mp4",
+      status: "uploaded",
+      message: "ok",
+      created_at: new Date().toISOString(),
+    } as unknown as UploadResponse);
+    vi.spyOn(client, "startExtraction").mockResolvedValue({
+      job_id: "job_stall",
+      status: "extracting_fps",
+      progress: 12,
+      message: "pulling frames…",
+      frames_extracted: 2,
+      sample_fps: 2,
+      image_format: "jpg",
+    } as unknown as ExtractionProgressResponse);
+
+    // Polling returns unchanged progress for 30s, then fails with 503
+    const pollSpy = vi
+      .spyOn(client, "fetchExtractionProgress")
+      .mockRejectedValue(new Error("503 Service Unavailable"));
+
+    render(<App />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", { type: "video/mp4" });
+
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Advance 4.1s -> SSE watchdog triggers polling fallback -> fetchExtractionProgress rejects
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4100);
+    });
+
+    expect(pollSpy).toHaveBeenCalled();
+    expect(screen.queryByText(/waking up the server/i)).toBeNull();
+    expect(screen.getByText(/the server restarted, retrying/i)).toBeTruthy();
+
+    // Advance through 5 retries (2s, 4s, 8s, 8s, 8s) -> shows clear error + try again + use demo instead
+    for (const delay of [2100, 4100, 8100, 8100, 8100]) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(delay);
+      });
+    }
+
+    expect(screen.queryByText(/waking up the server/i)).toBeNull();
+    expect(screen.getAllByText(/something went wrong on our side, try again/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "try again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "use demo instead" })).toBeTruthy();
+  });
+
+  it("triggers 30s slow notice and 90s timeout error when progress freezes", async () => {
+    vi.useFakeTimers();
+
+    class QuietEventSource {
+      listeners: Record<string, Array<(ev: Event) => void>> = {};
+      addEventListener(type: string, cb: (ev: Event) => void) {
+        this.listeners[type] = this.listeners[type] ?? [];
+        this.listeners[type].push(cb);
+      }
+      close() {}
+    }
+
+    vi.stubGlobal("EventSource", QuietEventSource);
+    vi.spyOn(client, "fetchHealth").mockResolvedValue({
+      status: "ok",
+      service: "fravi-api",
+      version: "0.1.0",
+      max_upload_mb: 500,
+      allowed_formats: ["MP4", "MOV", "WEBM"],
+      storage_ready: true,
+      ffmpeg: { available: true, binary_path: "ffmpeg", version: "6.0" },
+    } as unknown as HealthResponse);
+    vi.spyOn(client, "fetchPoseLibrary").mockResolvedValue([]);
+    vi.spyOn(client, "uploadVideo").mockResolvedValue({
+      job_id: "job_freeze",
+      filename: "clip.mp4",
+      stored_filename: "job_freeze.mp4",
+      format: "MP4",
+      size_bytes: 1024,
+      content_type: "video/mp4",
+      status: "uploaded",
+      message: "ok",
+      created_at: new Date().toISOString(),
+    } as unknown as UploadResponse);
+    const frozenState = {
+      job_id: "job_freeze",
+      status: "extracting_fps",
+      progress: 12,
+      message: "pulling frames…",
+      frames_extracted: 2,
+      sample_fps: 2,
+      image_format: "jpg",
+    } as unknown as ExtractionProgressResponse;
+    vi.spyOn(client, "startExtraction").mockResolvedValue(frozenState);
+    vi.spyOn(client, "fetchExtractionProgress").mockResolvedValue(frozenState);
+    vi.spyOn(client, "cancelExtraction").mockResolvedValue(frozenState);
+
+    render(<App />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", { type: "video/mp4" });
+
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // At 4s SSE watchdog polls frozenState once (sets initial sig), then 30s idle -> 35s total
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(35_000);
+    });
+    expect(screen.getByText("taking longer than usual, hang tight…")).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(screen.getAllByText(/something went wrong on our side, try again/i).length).toBeGreaterThan(0);
   });
 });

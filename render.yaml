@@ -12,7 +12,13 @@ services:
       - key: FRAVI_RETENTION_HOURS
         value: "24"
       - key: FRAVI_MAX_DURATION_SECONDS
-        value: "90.0"
+        value: "60.0"
+      - key: FRAVI_MAX_FRAMES_PER_VIDEO
+        value: "120"
+      - key: FRAVI_FFMPEG_THREADS
+        value: "1"
+      - key: FRAVI_MAX_CONCURRENT_FFMPEG
+        value: "1"
       - key: FRAVI_QUEUE_WORKERS
         value: "1"
       - key: FRAVI_LIGHTWEIGHT_MODE
