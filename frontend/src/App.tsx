@@ -525,7 +525,7 @@ export function App() {
             try {
               const resumed = await retryExtraction(jobId, {
                 sample_fps: 2,
-                image_format: "jpg",
+                image_format: "png",
                 include_keyframes: true,
               });
               retryAttemptRef.current = 0;
@@ -727,7 +727,7 @@ export function App() {
     try {
       const initial = await retryExtraction(jobId, {
         sample_fps: 2,
-        image_format: "jpg",
+        image_format: "png",
         include_keyframes: true,
       });
       markProgressActivity(initial);
@@ -771,7 +771,7 @@ export function App() {
 
       const initialProgress = await startExtraction(result.job_id, {
         sample_fps: 2,
-        image_format: "jpg",
+        image_format: "png",
         include_keyframes: true,
       });
       setExtractionProgress(initialProgress);

@@ -310,8 +310,7 @@ def _codec_args(image_format: ImageFormat) -> list[str]:
         # Fast lossless compression level 1 cuts 1080p PNG write time by ~3x while staying 100% lossless
         return ["-c:v", "png", "-compression_level", "1"]
     if image_format == "jpg":
-        q = "3" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "1"
-        return ["-c:v", "mjpeg", "-q:v", q, "-qmin", q, "-qmax", q]
+        return ["-c:v", "mjpeg", "-q:v", "1", "-qmin", "1", "-qmax", "1"]
     raise ValueError(f"Unsupported image format: {image_format}")
 
 
@@ -365,9 +364,6 @@ def _run_ffmpeg_pass(
         min(duration_seconds, trim_seconds) if trim_seconds and duration_seconds > 0 else duration_seconds
     )
 
-    is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
-    fast_decode_args = ["-skip_loop_filter", "all"] if is_lightweight else []
-
     cmd = [
         ffmpeg_path,
         "-hide_banner",
@@ -376,7 +372,6 @@ def _run_ffmpeg_pass(
         str(FFMPEG_THREADS),
         "-filter_threads",
         str(FFMPEG_THREADS),
-        *fast_decode_args,
         *(extra_input_args or []),
         *trim_args,
         "-i",

@@ -95,14 +95,20 @@ def load_bgr_for_inference(image_path: Path, max_dim: int = 1080) -> np.ndarray:
 def generate_frame_thumbnail(
     image_path: Path,
     thumb_path: Path,
-    max_dim: int = 480,
-    jpeg_quality: int = 84,
+    max_dim: int = 900,
+    jpeg_quality: int = 94,
     preloaded_bgr: np.ndarray | None = None,
 ) -> Path:
-    """Write a fast grid-sized JPEG thumbnail while leaving original resolution untouched."""
+    """Write a crisp high-res JPEG thumbnail while leaving original resolution untouched."""
     if thumb_path.is_file():
         return thumb_path
-    bgr = preloaded_bgr if preloaded_bgr is not None else _fast_imread_bgr(image_path, max_dim)
+    if preloaded_bgr is not None:
+        bgr = preloaded_bgr
+    else:
+        loaded = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+        if loaded is None:
+            raise ValueError(f"Unable to read frame for thumbnail: {image_path}")
+        bgr = loaded
     resized = downscale_bgr_max_dim(bgr, max_dim=max_dim)
     thumb_path.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(thumb_path), resized, [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality])

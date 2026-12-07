@@ -423,8 +423,8 @@ def _run_extraction_worker(
                     generate_frame_thumbnail(
                         fpath,
                         thumbs_dir / f"{fid}.jpg",
-                        max_dim=480 if is_lightweight else 600,
-                        preloaded_bgr=bgr if is_lightweight else None,
+                        max_dim=900,
+                        jpeg_quality=94,
                     )
                 except Exception as exc:
                     logger.warning("[job=%s] thumb fallback frame=%s: %s", job_id, fid, exc)
