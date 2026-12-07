@@ -172,9 +172,8 @@ def analyze_face_expression(
     # --- Detect awkward mid-speech ---
     # Open mouth (beyond subtle parted-lip editorial look) without genuine smile/laugh,
     # or pursed/funneled mouth typical of mid-syllable speech.
-    is_mid_speech = (
-        (0.18 <= mouth_openness <= 0.62 and smile_intensity < 0.36)
-        or (mouth_openness >= 0.14 and funnel_pucker >= 0.25 and smile_intensity < 0.40)
+    is_mid_speech = (0.18 <= mouth_openness <= 0.62 and smile_intensity < 0.36) or (
+        mouth_openness >= 0.14 and funnel_pucker >= 0.25 and smile_intensity < 0.40
     )
 
     # --- Assign expression tags ---
@@ -184,11 +183,7 @@ def analyze_face_expression(
         tags.append(TAG_EYES_CLOSED_BLINK)
 
     is_laughing = smile_intensity >= 0.52 and mouth_openness >= 0.32 and funnel_pucker < 0.35
-    is_smiling = (
-        not is_laughing
-        and smile_intensity >= 0.44
-        and smile_asymmetry < 0.22
-    )
+    is_smiling = not is_laughing and smile_intensity >= 0.44 and smile_asymmetry < 0.22
     is_soft_smile = (
         not is_laughing
         and not is_smiling
@@ -196,16 +191,8 @@ def analyze_face_expression(
         and smile_asymmetry < 0.18
         and mouth_openness < 0.22
     )
-    is_smirk = (
-        max(left_smile, right_smile) >= 0.28
-        and smile_asymmetry >= 0.16
-        and not is_laughing
-    )
-    is_mouth_slightly_open = (
-        0.06 <= mouth_openness <= 0.19
-        and funnel_pucker < 0.25
-        and not is_laughing
-    )
+    is_smirk = max(left_smile, right_smile) >= 0.28 and smile_asymmetry >= 0.16 and not is_laughing
+    is_mouth_slightly_open = 0.06 <= mouth_openness <= 0.19 and funnel_pucker < 0.25 and not is_laughing
     is_eyebrow_raised = brow_lift >= 0.42
 
     is_serious_intense = (

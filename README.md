@@ -120,18 +120,18 @@ docker compose down
 ### Option 2: Local Development (Without Docker)
 
 #### Prerequisites
-- Python 3.12+ (or 3.13)
+- Python 3.12 (matches `backend/Dockerfile`; `.vscode/settings.json` points to `backend/.venv/Scripts/python.exe`)
 - Node.js 20+
 - **FFmpeg & FFprobe** available on `PATH` (e.g., Windows `winget install Gyan.FFmpeg`, macOS `brew install ffmpeg`, Ubuntu `sudo apt install ffmpeg`).
 
 #### 1. Backend
 ```powershell
 cd backend
-python -m venv .venv
+py -3.12 -m venv .venv
 # Windows PowerShell:
 .\.venv\Scripts\Activate.ps1
 # macOS/Linux:
-# source .venv/bin/activate
+# python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
@@ -189,9 +189,13 @@ Because this application runs a heavy native Python/FFmpeg/PyTorch vision pipeli
 | `FRAVI_STORAGE_DIR` | `./storage` | Root folder for `uploads/`, `jobs/`, `frames/`, `albums/`, and `demo_cache/` |
 | `FRAVI_RETENTION_HOURS` | `24` | Auto-purge TTL for uploaded videos, extracted frames, jobs, and albums |
 | `FRAVI_MAX_UPLOAD_MB` | `500` | Maximum video upload size in MiB |
-| `FRAVI_MAX_DURATION_SECONDS` | `90.0` | Maximum video duration analyzed before auto-trimming |
+| `FRAVI_MAX_DURATION_SECONDS` | `60.0` | Maximum video duration analyzed before auto-trimming |
+| `FRAVI_MAX_FRAMES_PER_VIDEO` | `120` | Maximum extracted frames per video |
+| `FRAVI_FFMPEG_THREADS` | `1` | FFmpeg worker thread limit per pass |
+| `FRAVI_MAX_CONCURRENT_FFMPEG` | `1` | Maximum concurrent FFmpeg subprocesses |
+| `FRAVI_LIGHTWEIGHT_MODE` | `1` | Low-RAM CPU mode (720p inference, batch size 1, skip CLIP) |
 | `FRAVI_DEFAULT_SAMPLE_FPS` | `4.0` | Default frame sampling rate per second |
-| `FRAVI_QUEUE_WORKERS` | `2` | Background extraction/analysis worker count |
+| `FRAVI_QUEUE_WORKERS` | `1` | Background extraction/analysis worker count |
 | `FRAVI_CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Comma-separated allowed browser origins |
 | `FRAVI_CORS_ORIGIN_REGEX` | *(unset)* | Optional regex for dynamic preview origins (e.g., `https://.*\.vercel\.app`) |
 | `OPENAI_API_KEY` | *(unset)* | Optional key enabling GPT vibe-to-weight translation alongside CLIP |

@@ -108,9 +108,7 @@ def _measure_upper_body_lighting(
     sh_w_norm = math.hypot(r_sh.x - l_sh.x, r_sh.y - l_sh.y)
     hip_w_norm = math.hypot(r_hip.x - l_hip.x, r_hip.y - l_hip.y)
     sh_to_hip = (
-        round(sh_w_norm / max(1e-4, hip_w_norm), 3)
-        if (_vis(l_hip, 0.4) and _vis(r_hip, 0.4))
-        else None
+        round(sh_w_norm / max(1e-4, hip_w_norm), 3) if (_vis(l_hip, 0.4) and _vis(r_hip, 0.4)) else None
     )
 
     frame_sharpness_ok = quality_score is None or quality_score >= 45.0
@@ -127,10 +125,13 @@ def _measure_upper_body_lighting(
 
     h, w = bgr.shape[:2]
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).astype(np.float64)
-    grad = np.hypot(
-        cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3),
-        cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3),
-    ) / 4.0
+    grad = (
+        np.hypot(
+            cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3),
+            cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3),
+        )
+        / 4.0
+    )
 
     # Upper torso bounding box from shoulders down toward chest/waist
     x_coords = [l_sh.x * w, r_sh.x * w]
@@ -158,9 +159,7 @@ def _measure_upper_body_lighting(
     arm_grads: list[float] = []
     for sh, el in ((l_sh, l_el), (r_sh, r_el)):
         if _vis(sh, 0.4) and _vis(el, 0.4):
-            arm_grads.append(
-                _sample_segment_contrast(grad, sh.x * w, sh.y * h, el.x * w, el.y * h)
-            )
+            arm_grads.append(_sample_segment_contrast(grad, sh.x * w, sh.y * h, el.x * w, el.y * h))
     mean_arm_grad = max(arm_grads) if arm_grads else 0.0
     arm_def_score = min(100.0, (1.0 - math.exp(-mean_arm_grad / 18.0)) * 100.0)
 
@@ -319,10 +318,7 @@ def classify_upper_body_angles(
         lat_flare = avg_sh_ang >= 13.0 or max_sh_ang >= 18.0
         if lat_flare:
             conf = (
-                0.62
-                + min(0.22, (ratio - 1.42) * 0.45)
-                + min(0.08, avg_sh_ang / 180.0)
-                + side_boost
+                0.62 + min(0.22, (ratio - 1.42) * 0.45) + min(0.08, avg_sh_ang / 180.0) + side_boost
             ) * quality_factor
             predictions.append(
                 UpperBodyTagPrediction(
@@ -342,9 +338,8 @@ def classify_upper_body_angles(
     neck_upright = (sh_mid_y - nose.y) / sh_span_x >= 0.30
 
     main_face = face_analysis.main_face if (face_analysis and face_analysis.has_face) else None
-    neutral_head = (
-        main_face is None
-        or (abs(main_face.head_pose.pitch) <= 13.0 and abs(main_face.head_pose.roll) <= 11.0)
+    neutral_head = main_face is None or (
+        abs(main_face.head_pose.pitch) <= 13.0 and abs(main_face.head_pose.roll) <= 11.0
     )
 
     if (
@@ -356,10 +351,7 @@ def classify_upper_body_angles(
         and neutral_head
     ):
         conf = (
-            0.66
-            + 0.14 * (1.0 - lean_abs / 8.5)
-            + 0.12 * (1.0 - sh_tilt_abs / 8.0)
-            + side_boost
+            0.66 + 0.14 * (1.0 - lean_abs / 8.5) + 0.12 * (1.0 - sh_tilt_abs / 8.0) + side_boost
         ) * quality_factor
         predictions.append(
             UpperBodyTagPrediction(

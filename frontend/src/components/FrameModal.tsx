@@ -21,7 +21,8 @@ export function FrameModal({ frame, albumFrame, onClose }: FrameModalProps) {
 
   const imageUrl = albumFrame?.url ?? frame?.url ?? "";
   const filename = albumFrame?.filename ?? frame?.filename ?? "frame.png";
-  const timestamp = albumFrame?.timestamp_seconds ?? frame?.timestamp_seconds ?? 0;
+  const timestamp =
+    albumFrame?.timestamp_seconds ?? frame?.timestamp_seconds ?? 0;
   const fire = frame?.fire_score_data;
   const jaw = frame?.face_analysis?.main_face?.jawline;
   const expr = frame?.face_analysis?.main_face?.expression;
@@ -45,9 +46,19 @@ export function FrameModal({ frame, albumFrame, onClose }: FrameModalProps) {
       aria-label="Frame details"
       onClick={onClose}
     >
-      <div className="glass-card modal-sheet" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="glass-card modal-sheet"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="album-title-row">
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 8,
+              alignItems: "center",
+              flexWrap: "wrap",
+            }}
+          >
             {albumFrame && (
               <span className="sticker-badge sticker-badge--warm">
                 #{albumFrame.rank} · Album {Math.round(albumFrame.album_score)}
@@ -71,7 +82,12 @@ export function FrameModal({ frame, albumFrame, onClose }: FrameModalProps) {
               <Download size={14} />
               save frame
             </a>
-            <button type="button" className="btn-glass" onClick={onClose} aria-label="Close modal">
+            <button
+              type="button"
+              className="btn-glass"
+              onClick={onClose}
+              aria-label="Close modal"
+            >
               <X size={15} />
             </button>
           </div>
@@ -80,25 +96,41 @@ export function FrameModal({ frame, albumFrame, onClose }: FrameModalProps) {
         <img className="modal-image" src={imageUrl} alt={filename} />
 
         {jaw && (
-          <div className="glass-subcard" style={{ padding: "10px 12px", fontSize: "0.82rem" }}>
+          <div
+            className="glass-subcard"
+            style={{ padding: "10px 12px", fontSize: "0.82rem" }}
+          >
             <strong>😮‍💨 Jaw check {Math.round(jaw.jawline_score)}/100</strong>
             <div style={{ color: "var(--text-secondary)", marginTop: 3 }}>
-              {jaw.angle_note} · measures camera angle &amp; lighting definition, never worth.
+              {jaw.angle_note} · measures camera angle &amp; lighting
+              definition, never worth.
             </div>
           </div>
         )}
 
         {fire && (
           <div className="filter-pills-wrap">
-            <span className="mini-tag">Tech {Math.round(fire.components.technical_quality)}</span>
-            <span className="mini-tag">Comp {Math.round(fire.components.composition)}</span>
-            <span className="mini-tag">Light {Math.round(fire.components.lighting)}</span>
+            <span className="mini-tag">
+              Tech {Math.round(fire.components.technical_quality)}
+            </span>
+            <span className="mini-tag">
+              Comp {Math.round(fire.components.composition)}
+            </span>
+            <span className="mini-tag">
+              Light {Math.round(fire.components.lighting)}
+            </span>
             {fire.components.expression !== null && (
-              <span className="mini-tag">Expr {Math.round(fire.components.expression)}</span>
+              <span className="mini-tag">
+                Expr {Math.round(fire.components.expression)}
+              </span>
             )}
-            <span className="mini-tag">Pose {Math.round(fire.components.pose_confidence)}</span>
+            <span className="mini-tag">
+              Pose {Math.round(fire.components.pose_confidence)}
+            </span>
             {fire.components.laion_aesthetic !== null && (
-              <span className="mini-tag">Aesthetic {Math.round(fire.components.laion_aesthetic)}</span>
+              <span className="mini-tag">
+                Aesthetic {Math.round(fire.components.laion_aesthetic)}
+              </span>
             )}
           </div>
         )}

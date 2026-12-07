@@ -34,7 +34,7 @@ WORKDIR /app
 
 RUN pip install --upgrade pip && \
     pip install \
-      "fastapi==0.115.6" \
+      "fastapi>=0.135.0" \
       "uvicorn[standard]==0.32.1" \
       "python-multipart>=0.0.12" \
       "pydantic>=2.9.0,<3.0.0" \

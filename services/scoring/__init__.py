@@ -32,14 +32,6 @@ from .laion_aesthetic import (
     score_frame_laion_aesthetic,
     score_frames_laion_aesthetic,
 )
-from .vibe_search import (
-    TRENDING_VIBES,
-    VibeRankedFrame,
-    VibeSearchResult,
-    VibeTranslation,
-    rank_frames_by_vibe,
-    translate_vibe_to_weights,
-)
 from .technical_quality import (
     FrameQualityAssessment,
     FrameQualityMetrics,
@@ -54,6 +46,14 @@ from .text_rule_parser import (
     ParsedTextRule,
     evaluate_text_rules,
     parse_text_rules,
+)
+from .vibe_search import (
+    TRENDING_VIBES,
+    VibeRankedFrame,
+    VibeSearchResult,
+    VibeTranslation,
+    rank_frames_by_vibe,
+    translate_vibe_to_weights,
 )
 
 __all__ = [
@@ -74,6 +74,10 @@ __all__ = [
     "LaionAestheticResult",
     "LightingQualityBreakdown",
     "QualityFilterSummary",
+    "ParsedTextResult",
+    "ParsedTextRule",
+    "evaluate_text_rules",
+    "parse_text_rules",
     "ScoredAngle",
     "TRENDING_VIBES",
     "VibeRankedFrame",

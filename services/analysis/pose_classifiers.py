@@ -324,7 +324,7 @@ def classify_frame_pose(
                 base_conf = 0.60
                 if wrist.near_chest or wrist.zone == "chest":
                     base_conf += 0.10
-                if elbow_bend >= 85.0:
+                if elbow_bend is not None and elbow_bend >= 85.0:
                     base_conf += 0.08
                 visual_boost = _detect_phone_mirror_visual_cues(bgr, kps, side)
                 mirror_candidates.append((side, min(0.97, base_conf + visual_boost)))

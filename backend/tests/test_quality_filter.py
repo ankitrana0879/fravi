@@ -19,7 +19,9 @@ def _make_sharp_scene(width: int = 640, height: int = 360) -> np.ndarray:
             color = (210, 195, 175) if ((x + y) // 32) % 2 == 0 else (55, 70, 95)
             cv2.rectangle(img, (x, y), (x + 28, y + 28), color, -1)
     cv2.circle(img, (width // 2, height // 2), 70, (235, 160, 40), 4)
-    cv2.putText(img, "FRAVI", (width // 2 - 60, height // 2 + 10), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (245, 245, 245), 3)
+    cv2.putText(
+        img, "FRAVI", (width // 2 - 60, height // 2 + 10), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (245, 245, 245), 3
+    )
     return img
 
 

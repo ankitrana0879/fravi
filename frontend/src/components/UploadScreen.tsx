@@ -73,7 +73,9 @@ export function UploadScreen({
     if (!file) return;
     const msg = validateVideoFile(file);
     if (msg) {
-      setLocalError("Please pick a valid MP4, MOV, or WEBM video under 500 MB.");
+      setLocalError(
+        "Please pick a valid MP4, MOV, or WEBM video under 500 MB.",
+      );
       return;
     }
     setLocalError(null);
@@ -125,8 +127,8 @@ export function UploadScreen({
 
               {/* 3. Subtitle */}
               <p className="hero-subtitle">
-                upload any clip and we&apos;ll find the best, sharpest, most you shots. no editing,
-                no stress.
+                upload any clip and we&apos;ll find the best, sharpest, most you
+                shots. no editing, no stress.
               </p>
 
               {/* 4. Tactile keycap button row */}
@@ -151,10 +153,22 @@ export function UploadScreen({
               </div>
 
               {backendStatus === "waking" && (
-                <div className="mono-caption" role="status" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <div
+                  className="mono-caption"
+                  role="status"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
                   <span>waking up the server, 30 sec…</span>
                   {onRetryBackend && (
-                    <button type="button" className="footer-link-btn" onClick={onRetryBackend}>
+                    <button
+                      type="button"
+                      className="footer-link-btn"
+                      onClick={onRetryBackend}
+                    >
                       retry
                     </button>
                   )}
@@ -180,7 +194,8 @@ export function UploadScreen({
 
               {/* 5. Mono caption */}
               <p className="mono-caption">
-                mp4 · mov · webm · up to 500MB — stays private, auto-deletes in 24h
+                mp4 · mov · webm · up to 500MB — stays private, auto-deletes in
+                24h
               </p>
 
               {/* 6. Vibe launcher mockup */}
@@ -217,7 +232,9 @@ export function UploadScreen({
             </div>
 
             {/* 7. Small floating trust badge card */}
-            <div className="trust-badge-floating">🔒 private by default · deletes in 24h</div>
+            <div className="trust-badge-floating">
+              🔒 private by default · deletes in 24h
+            </div>
 
             {/* 8. Single centered ghost pill at the bottom */}
             <div className="hero-bottom-scroll">
@@ -230,10 +247,17 @@ export function UploadScreen({
           <div className="progress-block" role="status" aria-live="polite">
             <h1 className="screen-title">uploading ur video…</h1>
             <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${Math.max(5, uploadProgress)}%` }} />
+              <div
+                className="progress-fill"
+                style={{ width: `${Math.max(5, uploadProgress)}%` }}
+              />
             </div>
             <p className="screen-subtitle">{uploadProgress}%</p>
-            <button type="button" className="btn-secondary" onClick={onCancelUpload}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={onCancelUpload}
+            >
               <X size={16} />
               cancel
             </button>
@@ -242,7 +266,11 @@ export function UploadScreen({
       </section>
 
       {/* Below-the-fold 3-step strip */}
-      <section id="how-it-works" className="how-it-works-section" aria-label="How it works">
+      <section
+        id="how-it-works"
+        className="how-it-works-section"
+        aria-label="How it works"
+      >
         <div className="how-steps-grid">
           <div className="how-step-card">
             <span className="how-step-num">01</span>
@@ -262,7 +290,8 @@ export function UploadScreen({
             <span className="how-step-num">03</span>
             <h2 className="how-step-title">3. get pics</h2>
             <p className="how-step-desc">
-              Browse ur sharpest shots fullscreen and download full-res originals.
+              Browse ur sharpest shots fullscreen and download full-res
+              originals.
             </p>
           </div>
         </div>

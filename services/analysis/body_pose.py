@@ -14,8 +14,9 @@ from typing import Any, Callable
 import cv2
 import numpy as np
 
-from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
 from services.queue.job_queue import JobCancelledError
+
+from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
 
 _POSE_MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
@@ -256,10 +257,7 @@ def _compute_wrist_position(
 
     near_face = dist_face_ratio <= 0.72
     near_head = wy <= sh_cy and abs(wx - nx) <= 0.95 * scale
-    near_chest = (
-        abs(wx - sh_cx) <= 0.65 * scale
-        and (sh_cy - 0.1 * scale) <= wy <= (sh_cy + 0.6 * torso_h)
-    )
+    near_chest = abs(wx - sh_cx) <= 0.65 * scale and (sh_cy - 0.1 * scale) <= wy <= (sh_cy + 0.6 * torso_h)
 
     if wy < ny - 0.35 * scale:
         zone = "above_head"
@@ -450,17 +448,13 @@ def _compute_pose_metrics(
 
     left_vis = round(
         float(
-            np.mean(
-                [keypoints[i].visibility if keypoints[i].in_frame else 0.0 for i in _LEFT_BODY_INDICES]
-            )
+            np.mean([keypoints[i].visibility if keypoints[i].in_frame else 0.0 for i in _LEFT_BODY_INDICES])
         ),
         3,
     )
     right_vis = round(
         float(
-            np.mean(
-                [keypoints[i].visibility if keypoints[i].in_frame else 0.0 for i in _RIGHT_BODY_INDICES]
-            )
+            np.mean([keypoints[i].visibility if keypoints[i].in_frame else 0.0 for i in _RIGHT_BODY_INDICES])
         ),
         3,
     )
@@ -510,11 +504,7 @@ def _analyze_bgr_with_pose_landmarker(
         )
 
     raw_kps = pose_lists[0][: len(POSE_KEYPOINT_NAMES)]
-    world_kps = (
-        result.pose_world_landmarks[0]
-        if result.pose_world_landmarks
-        else None
-    )
+    world_kps = result.pose_world_landmarks[0] if result.pose_world_landmarks else None
 
     keypoints: list[PoseKeypoint] = []
     for idx, lm in enumerate(raw_kps):
@@ -580,9 +570,7 @@ def analyze_frames_poses(
         except JobCancelledError:
             raise
         except Exception as exc:
-            logging.getLogger("fravi.pipeline").warning(
-                "body_pose fallback on frame=%s: %s", fid, exc
-            )
+            logging.getLogger("fravi.pipeline").warning("body_pose fallback on frame=%s: %s", fid, exc)
             res = BodyPoseResult(has_pose=False, keypoint_count=0, keypoints=[], metrics=None)
         if on_progress:
             with progress_lock:

@@ -14,10 +14,11 @@ from typing import Any, Callable
 import cv2
 import numpy as np
 
-from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
-from .body_pose import BodyPoseResult, PoseKeypoint
-from .face_mesh import FaceAnalysisResult
 from services.queue.job_queue import JobCancelledError
+
+from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
+from .body_pose import BodyPoseResult
+from .face_mesh import FaceAnalysisResult
 
 _HAND_MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
@@ -470,9 +471,7 @@ def _rule_hand_on_face_chin(ctx: GestureContext) -> tuple[float, str] | None:
         lms = hand.landmarks_21
         pts = [(lms[i].x, lms[i].y) for i in (4, 8, 12, 9)]
         chin_dist = min(_dist2(p, chin) / fh for p in pts)
-        cheek_dist = min(
-            min(_dist2(p, l_cheek), _dist2(p, r_cheek)) / fh for p in pts
-        )
+        cheek_dist = min(min(_dist2(p, l_cheek), _dist2(p, r_cheek)) / fh for p in pts)
         best_dist = min(chin_dist, cheek_dist)
         if best_dist <= 0.34:
             conf = min(0.94, 0.68 + (1.0 - best_dist / 0.34) * 0.26)
@@ -493,16 +492,12 @@ def _rule_hand_in_hair(ctx: GestureContext) -> tuple[float, str] | None:
     for hand in ctx.hands:
         fs = hand.finger_states
         # Hand in hair typically has fingers relaxed/open rather than tightly pinched on brim
-        in_top_hair = (
-            (fb.y_min - 0.70 * fh) <= hand.center_y <= (fb.y_min + 0.10 * fh)
-            and (fb.x_min - 0.50 * fw) <= hand.center_x <= (fb.x_max + 0.50 * fw)
-        )
-        in_side_hair = (
-            hand.center_y <= eye_y
-            and (
-                (fb.x_min - 0.55 * fw) <= hand.center_x <= (fb.x_min + 0.05 * fw)
-                or (fb.x_max - 0.05 * fw) <= hand.center_x <= (fb.x_max + 0.55 * fw)
-            )
+        in_top_hair = (fb.y_min - 0.70 * fh) <= hand.center_y <= (fb.y_min + 0.10 * fh) and (
+            fb.x_min - 0.50 * fw
+        ) <= hand.center_x <= (fb.x_max + 0.50 * fw)
+        in_side_hair = hand.center_y <= eye_y and (
+            (fb.x_min - 0.55 * fw) <= hand.center_x <= (fb.x_min + 0.05 * fw)
+            or (fb.x_max - 0.05 * fw) <= hand.center_x <= (fb.x_max + 0.55 * fw)
         )
         if (in_top_hair or in_side_hair) and fs.thumb_index_pinch_ratio > 0.36:
             return 0.84, "hand positioned in upper/side hair zone"
@@ -763,9 +758,7 @@ def analyze_frames_hands(
         except JobCancelledError:
             raise
         except Exception as exc:
-            logging.getLogger("fravi.pipeline").warning(
-                "hands fallback on frame=%s: %s", fid, exc
-            )
+            logging.getLogger("fravi.pipeline").warning("hands fallback on frame=%s: %s", fid, exc)
             res = HandGestureAnalysisResult(
                 has_hands=False,
                 hand_count=0,

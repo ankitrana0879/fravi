@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
-
 from app.main import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
@@ -69,7 +68,11 @@ def test_demo_video_all_custom_text_scenarios() -> None:
         yaw = abs(mf["head_pose"]["yaw"])
         pitch = abs(mf["head_pose"]["pitch"])
         pose_keys = set(frames_by_id[rf["frame_id"]]["pose_tags"]["tag_keys"])
-        assert (yaw <= 18.0 and pitch <= 18.0) or ("facing_camera" in pose_keys) or ("looking_at_camera" in pose_keys)
+        assert (
+            (yaw <= 18.0 and pitch <= 18.0)
+            or ("facing_camera" in pose_keys)
+            or ("looking_at_camera" in pose_keys)
+        )
 
     # 4. "eyes open and smiling" -> all top results pass both
     alb_both, _ = _create_demo_album("eyes open and smiling")

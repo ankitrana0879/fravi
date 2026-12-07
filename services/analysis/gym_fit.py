@@ -67,9 +67,7 @@ class GymFitAnalysisResult:
             "tag_labels": self.tag_labels,
             "top_tag": self.top_tag,
             "forearm_orientation": (
-                asdict(self.forearm_orientation)
-                if self.forearm_orientation is not None
-                else None
+                asdict(self.forearm_orientation) if self.forearm_orientation is not None else None
             ),
             "is_rear_view": self.is_rear_view,
         }
@@ -82,7 +80,7 @@ def _vis(kp: PoseKeypoint, min_vis: float = 0.40) -> bool:
 def _forearm_direction(
     elbow: PoseKeypoint,
     wrist: PoseKeypoint,
-    shoulder: PoseKeypoint,
+    _shoulder: PoseKeypoint,
     torso_mid_x: float,
 ) -> tuple[str, float | None]:
     if not (_vis(elbow, 0.35) and _vis(wrist, 0.35)):
@@ -205,10 +203,7 @@ def classify_gym_fit_poses(
             and abs(r_el.y - r_sh.y) <= 0.55 * torso_h
         )
         both_bent = (
-            l_bend is not None
-            and r_bend is not None
-            and 52.0 <= l_bend <= 140.0
-            and 52.0 <= r_bend <= 140.0
+            l_bend is not None and r_bend is not None and 52.0 <= l_bend <= 140.0 and 52.0 <= r_bend <= 140.0
         )
         both_forearms_up = l_dir == "upward" and r_dir == "upward"
         if both_elbows_high and both_bent and both_forearms_up:
@@ -231,9 +226,7 @@ def classify_gym_fit_poses(
         and l_el.y <= l_sh.y + 0.05
         and r_el.y <= r_sh.y + 0.05
     )
-    both_tightly_bent = (
-        l_bend is not None and r_bend is not None and l_bend >= 75.0 and r_bend >= 75.0
-    )
+    both_tightly_bent = l_bend is not None and r_bend is not None and l_bend >= 75.0 and r_bend >= 75.0
     both_wrists_by_head = (
         _vis(l_wr, 0.35)
         and _vis(r_wr, 0.35)
@@ -260,10 +253,7 @@ def classify_gym_fit_poses(
         elbows_flared = elbow_span >= 1.28 * sh_span
         wrists_tucked = wrist_span <= elbow_span * 0.85
         elbows_bent = (
-            l_bend is not None
-            and r_bend is not None
-            and 40.0 <= l_bend <= 135.0
-            and 40.0 <= r_bend <= 135.0
+            l_bend is not None and r_bend is not None and 40.0 <= l_bend <= 135.0 and 40.0 <= r_bend <= 135.0
         )
         wrists_low_inward = (
             l_wr.y >= l_sh.y + 0.30 * torso_h
@@ -291,8 +281,10 @@ def classify_gym_fit_poses(
             or left_flexed
             or right_flexed
         )
-        wrist_across_chest = m.left_wrist.near_chest or m.right_wrist.near_chest or (
-            m.left_wrist.zone == "chest" or m.right_wrist.zone == "chest"
+        wrist_across_chest = (
+            m.left_wrist.near_chest
+            or m.right_wrist.near_chest
+            or (m.left_wrist.zone == "chest" or m.right_wrist.zone == "chest")
         )
         if side_flexed and wrist_across_chest:
             conf = 0.66 + min(0.28, (torso_yaw_abs - 38.0) / 80.0)

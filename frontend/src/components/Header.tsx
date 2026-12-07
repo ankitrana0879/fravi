@@ -44,10 +44,18 @@ export function Header({
         </button>
 
         <div className="pill-nav-links">
-          <button type="button" className="pill-nav-link" onClick={onHowItWorksClick}>
+          <button
+            type="button"
+            className="pill-nav-link"
+            onClick={onHowItWorksClick}
+          >
             How it works
           </button>
-          <button type="button" className="pill-nav-link" onClick={onPrivacyClick}>
+          <button
+            type="button"
+            className="pill-nav-link"
+            onClick={onPrivacyClick}
+          >
             Privacy
           </button>
         </div>

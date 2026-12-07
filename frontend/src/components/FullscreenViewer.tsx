@@ -73,9 +73,11 @@ export function FullscreenViewer({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const isOpen =
-    currentIndex !== null && currentIndex >= 0 && currentIndex < albumFrames.length;
+    currentIndex !== null &&
+    currentIndex >= 0 &&
+    currentIndex < albumFrames.length;
   const current = isOpen ? albumFrames[currentIndex] : null;
-  const meta = current ? framesById.get(current.frame_id) ?? null : null;
+  const meta = current ? (framesById.get(current.frame_id) ?? null) : null;
 
   const closeTimerRef = useRef<number | null>(null);
 
@@ -99,7 +101,9 @@ export function FullscreenViewer({
       closeTimerRef.current = null;
     }
     const validRect =
-      Boolean(originRect) && (originRect?.width ?? 0) > 0 && (originRect?.height ?? 0) > 0;
+      Boolean(originRect) &&
+      (originRect?.width ?? 0) > 0 &&
+      (originRect?.height ?? 0) > 0;
     if (prefersReducedMotion || !validRect) {
       setClosingAnim(false);
       onClose();
@@ -124,16 +128,19 @@ export function FullscreenViewer({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    setClosingAnim(false);
-    setEntered(false);
     const raf = window.requestAnimationFrame(() => {
+      setClosingAnim(false);
       setEntered(true);
       closeBtnRef.current?.focus();
     });
-    resetInactivityTimer();
+    const t = window.setTimeout(() => {
+      setControlsVisible(true);
+    }, 0);
 
     return () => {
       window.cancelAnimationFrame(raf);
+      window.clearTimeout(t);
+      setEntered(false);
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
@@ -142,7 +149,10 @@ export function FullscreenViewer({
       if (inactivityTimerRef.current !== null) {
         window.clearTimeout(inactivityTimerRef.current);
       }
-      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
+      if (
+        previousFocusRef.current &&
+        typeof previousFocusRef.current.focus === "function"
+      ) {
         previousFocusRef.current.focus();
       }
     };
@@ -150,23 +160,27 @@ export function FullscreenViewer({
 
   // Reset zoom, pan, dismiss, and full-res loaded flag when switching photos
   useEffect(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-    setDismissY(0);
-    setIsDraggingDismiss(false);
-    setShowSlapsPopup(false);
-    setBeforeAfter("after");
-    setFullLoaded(false);
-    setFullError(false);
-    setRetryNonce(0);
+    const raf = window.requestAnimationFrame(() => {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      setDismissY(0);
+      setIsDraggingDismiss(false);
+      setShowSlapsPopup(false);
+      setBeforeAfter("after");
+      setFullLoaded(false);
+      setFullError(false);
+      setRetryNonce(0);
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [currentIndex]);
 
   // Preload adjacent full-resolution photos
   useEffect(() => {
     if (!isOpen || currentIndex === null) return;
-    const neighbors = [albumFrames[currentIndex - 1], albumFrames[currentIndex + 1]].filter(
-      (f): f is AlbumRankedFrame => Boolean(f)
-    );
+    const neighbors = [
+      albumFrames[currentIndex - 1],
+      albumFrames[currentIndex + 1],
+    ].filter((f): f is AlbumRankedFrame => Boolean(f));
     neighbors.forEach((n) => {
       const img = new Image();
       img.src = n.url;
@@ -220,8 +234,8 @@ export function FullscreenViewer({
       if (e.key === "Tab" && viewerRef.current) {
         const focusables = Array.from(
           viewerRef.current.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-          )
+            'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          ),
         ).filter((el) => el.offsetParent !== null);
         if (focusables.length === 0) return;
         const first = focusables[0];
@@ -237,7 +251,15 @@ export function FullscreenViewer({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, currentIndex, albumFrames.length, showSlapsPopup, triggerClose, onChangeIndex, resetInactivityTimer]);
+  }, [
+    isOpen,
+    currentIndex,
+    albumFrames.length,
+    showSlapsPopup,
+    triggerClose,
+    onChangeIndex,
+    resetInactivityTimer,
+  ]);
 
   if (!isOpen || !current || currentIndex === null) return null;
 
@@ -268,7 +290,10 @@ export function FullscreenViewer({
           y: e.touches[0].clientY - pan.y,
         };
       } else {
-        touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        touchStartRef.current = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+        };
       }
     }
   };
@@ -276,7 +301,13 @@ export function FullscreenViewer({
   const handleTouchMove = (e: React.TouchEvent) => {
     if (e.touches.length === 2 && pinchStartDistRef.current) {
       const dist = touchDistance(e.touches);
-      const nextZoom = Math.min(4, Math.max(1, pinchStartZoomRef.current * (dist / pinchStartDistRef.current)));
+      const nextZoom = Math.min(
+        4,
+        Math.max(
+          1,
+          pinchStartZoomRef.current * (dist / pinchStartDistRef.current),
+        ),
+      );
       setZoom(nextZoom);
       if (nextZoom <= 1.02) setPan({ x: 0, y: 0 });
     } else if (e.touches.length === 1 && zoom > 1.05 && panStartRef.current) {
@@ -284,7 +315,11 @@ export function FullscreenViewer({
         x: e.touches[0].clientX - panStartRef.current.x,
         y: e.touches[0].clientY - panStartRef.current.y,
       });
-    } else if (e.touches.length === 1 && zoom <= 1.05 && touchStartRef.current) {
+    } else if (
+      e.touches.length === 1 &&
+      zoom <= 1.05 &&
+      touchStartRef.current
+    ) {
       const dy = e.touches[0].clientY - touchStartRef.current.y;
       const dx = e.touches[0].clientX - touchStartRef.current.x;
       if (dy > 12 && Math.abs(dy) > Math.abs(dx) * 1.15) {
@@ -309,7 +344,11 @@ export function FullscreenViewer({
       return;
     }
 
-    if (zoom <= 1.05 && touchStartRef.current && e.changedTouches.length === 1) {
+    if (
+      zoom <= 1.05 &&
+      touchStartRef.current &&
+      e.changedTouches.length === 1
+    ) {
       const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
       const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
       if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
@@ -345,7 +384,10 @@ export function FullscreenViewer({
   const handleMouseMove = (e: React.MouseEvent) => {
     resetInactivityTimer();
     if (mouseDraggingRef.current && panStartRef.current && zoom > 1.05) {
-      setPan({ x: e.clientX - panStartRef.current.x, y: e.clientY - panStartRef.current.y });
+      setPan({
+        x: e.clientX - panStartRef.current.x,
+        y: e.clientY - panStartRef.current.y,
+      });
     }
   };
 
@@ -386,17 +428,31 @@ export function FullscreenViewer({
     zoom * (dismissY > 0 ? Math.max(0.84, 1 - dismissY / 600) : 1)
   })`;
   const hasValidOrigin =
-    Boolean(originRect) && (originRect?.width ?? 0) > 0 && (originRect?.height ?? 0) > 0;
-  if (!prefersReducedMotion && hasValidOrigin && originRect && (!entered || closingAnim)) {
+    Boolean(originRect) &&
+    (originRect?.width ?? 0) > 0 &&
+    (originRect?.height ?? 0) > 0;
+  if (
+    !prefersReducedMotion &&
+    hasValidOrigin &&
+    originRect &&
+    (!entered || closingAnim)
+  ) {
     const vw = window.innerWidth || 1;
     const vh = window.innerHeight || 1;
     const originCx = originRect.left + originRect.width / 2;
     const originCy = originRect.top + originRect.height / 2;
     const tx = originCx - vw / 2;
     const ty = originCy - vh / 2;
-    const s = Math.max(0.18, Math.min(0.85, originRect.width / Math.min(vw, vh)));
+    const s = Math.max(
+      0.18,
+      Math.min(0.85, originRect.width / Math.min(vw, vh)),
+    );
     sharedTransform = `translate3d(${tx}px, ${ty}px, 0) scale(${s})`;
-  } else if (!prefersReducedMotion && !hasValidOrigin && (!entered || closingAnim)) {
+  } else if (
+    !prefersReducedMotion &&
+    !hasValidOrigin &&
+    (!entered || closingAnim)
+  ) {
     sharedTransform = `translate3d(0px, 0px, 0) scale(0.96)`;
   }
 
@@ -447,7 +503,9 @@ export function FullscreenViewer({
       }}
     >
       {/* Top-Left Counter & Top-Right Close Overlay */}
-      <div className={`fs-overlay-top ${controlsVisible ? "fs-hud--visible" : "fs-hud--hidden"}`}>
+      <div
+        className={`fs-overlay-top ${controlsVisible ? "fs-hud--visible" : "fs-hud--hidden"}`}
+      >
         <div className="fs-pill-chip">
           {isAdvanced ? (
             <>
@@ -515,7 +573,11 @@ export function FullscreenViewer({
               <img
                 className={`fs-media-img ${fullError ? "fs-media-img--ready" : "fs-media-placeholder"}`}
                 src={thumbSrc}
-                alt={fullError ? `Photo ${currentIndex + 1} of ${albumFrames.length}` : ""}
+                alt={
+                  fullError
+                    ? `Photo ${currentIndex + 1} of ${albumFrames.length}`
+                    : ""
+                }
                 aria-hidden={fullError ? undefined : true}
               />
             )}
@@ -523,7 +585,11 @@ export function FullscreenViewer({
               <img
                 key={`${current.frame_id}-${retryNonce}`}
                 className={`fs-media-img ${fullLoaded ? "fs-media-img--ready" : "fs-media-img--loading"}`}
-                src={retryNonce > 0 ? `${current.url}?retry=${retryNonce}` : current.url}
+                src={
+                  retryNonce > 0
+                    ? `${current.url}?retry=${retryNonce}`
+                    : current.url
+                }
                 alt={`Photo ${currentIndex + 1} of ${albumFrames.length}`}
                 onLoad={() => {
                   setFullLoaded(true);
@@ -548,7 +614,10 @@ export function FullscreenViewer({
             )}
           </div>
         ) : beforeAfter === "before" ? (
-          <div className="fs-split-pane" style={{ width: "100%", maxWidth: 860, padding: 16 }}>
+          <div
+            className="fs-split-pane"
+            style={{ width: "100%", maxWidth: 860, padding: 16 }}
+          >
             <video
               ref={videoRef}
               src={videoUrl}
@@ -556,13 +625,28 @@ export function FullscreenViewer({
               playsInline
               muted
               preload="auto"
-              style={{ width: "100%", maxHeight: "76dvh", borderRadius: 16, background: "#05060b" }}
+              style={{
+                width: "100%",
+                maxHeight: "76dvh",
+                borderRadius: 16,
+                background: "#05060b",
+              }}
             />
           </div>
         ) : (
-          <div className="fs-split-compare" style={{ width: "100%", maxWidth: 1040, padding: 16 }}>
+          <div
+            className="fs-split-compare"
+            style={{ width: "100%", maxWidth: 1040, padding: 16 }}
+          >
             <div className="fs-split-pane">
-              <video ref={videoRef} src={videoUrl} controls playsInline muted preload="auto" />
+              <video
+                ref={videoRef}
+                src={videoUrl}
+                controls
+                playsInline
+                muted
+                preload="auto"
+              />
             </div>
             <div className="fs-split-pane">
               <img src={current.url} alt={`After frame #${current.rank}`} />
@@ -590,7 +674,11 @@ export function FullscreenViewer({
 
       {/* Advanced "Why this pic slaps" Popup */}
       {isAdvanced && showSlapsPopup && (
-        <div className="clean-card slaps-popup" role="dialog" aria-label="Why this pic slaps">
+        <div
+          className="clean-card slaps-popup"
+          role="dialog"
+          aria-label="Why this pic slaps"
+        >
           <div className="dock-row" style={{ justifyContent: "space-between" }}>
             <strong>why this pic slaps ✨</strong>
             <button
@@ -609,13 +697,17 @@ export function FullscreenViewer({
               <div className="slap-bar-track">
                 <div
                   className="slap-bar-fill"
-                  style={{ width: `${Math.min(100, Math.max(4, Math.round(m.score)))}%` }}
+                  style={{
+                    width: `${Math.min(100, Math.max(4, Math.round(m.score)))}%`,
+                  }}
                 />
               </div>
               <span className="range-val">{Math.round(m.score)}</span>
             </div>
           ))}
-          {jaw && <p className="screen-subtitle">Jaw check: {jaw.angle_note}</p>}
+          {jaw && (
+            <p className="screen-subtitle">Jaw check: {jaw.angle_note}</p>
+          )}
           {compDetail && lightDetail && (
             <p className="screen-subtitle">
               Framing {Math.round(compDetail.composition_score)} · Lighting{" "}
@@ -623,7 +715,9 @@ export function FullscreenViewer({
             </p>
           )}
           {expr && expr.tags.length > 0 && (
-            <p className="screen-subtitle">Expression: {expr.tags.join(", ")}</p>
+            <p className="screen-subtitle">
+              Expression: {expr.tags.join(", ")}
+            </p>
           )}
         </div>
       )}
@@ -639,7 +733,9 @@ export function FullscreenViewer({
             onClick={() => {
               resetInactivityTimer();
               onToggleFavorite(current.frame_id);
-              onNotifyToast?.(isLiked ? "removed from hearts" : "saved to hearts ❤️");
+              onNotifyToast?.(
+                isLiked ? "removed from hearts" : "saved to hearts ❤️",
+              );
             }}
             aria-pressed={isLiked}
             aria-label={isLiked ? "Unheart photo" : "Heart photo"}
@@ -680,13 +776,21 @@ export function FullscreenViewer({
                 className="fs-pill-btn"
                 onClick={() =>
                   setBeforeAfter((m) =>
-                    m === "after" ? "before" : m === "before" ? "split" : "after"
+                    m === "after"
+                      ? "before"
+                      : m === "before"
+                        ? "split"
+                        : "after",
                   )
                 }
               >
                 <span>{beforeAfter === "after" ? "before" : beforeAfter}</span>
               </button>
-              <button type="button" className="fs-pill-btn" onClick={() => void handleSharePhoto()}>
+              <button
+                type="button"
+                className="fs-pill-btn"
+                onClick={() => void handleSharePhoto()}
+              >
                 <Share2 size={16} />
                 <span>{shareNote ?? "share"}</span>
               </button>
@@ -695,6 +799,6 @@ export function FullscreenViewer({
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

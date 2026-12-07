@@ -8,8 +8,6 @@ import time
 import zipfile
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from app import config
 from app.main import app
 from app.routes import albums as albums_route
@@ -18,6 +16,8 @@ from app.routes import extract as extract_route
 from app.routes import health as health_route
 from app.routes import privacy as privacy_route
 from app.routes import upload as upload_route
+from fastapi.testclient import TestClient
+
 from services.extraction import check_ffmpeg
 
 client = TestClient(app)

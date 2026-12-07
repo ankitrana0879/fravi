@@ -231,8 +231,9 @@ a {
   min-height: 100dvh;
   max-width: 1180px;
   margin: 0 auto;
-  padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
-    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  padding: max(16px, env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
 }
@@ -262,7 +263,9 @@ a {
   box-shadow:
     var(--inner-top-highlight),
     0 12px 32px rgba(0, 0, 0, 0.52);
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .pill-nav--compact {
@@ -347,7 +350,9 @@ a {
   box-shadow:
     0 1px 4px rgba(0, 0, 0, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: transform 0.14s ease, background-color 0.14s ease;
+  transition:
+    transform 0.14s ease,
+    background-color 0.14s ease;
 }
 
 .pill-nav-demo:hover:not(:disabled) {
@@ -394,14 +399,22 @@ a {
   cursor: pointer;
   text-decoration: none;
   box-shadow: var(--keycap-shadow);
-  transition: transform 0.12s var(--ease-spring), box-shadow 0.12s ease, background-color 0.15s ease;
+  transition:
+    transform 0.12s var(--ease-spring),
+    box-shadow 0.12s ease,
+    background-color 0.15s ease;
 }
 
 .btn-keycap::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.58) 50%, transparent 78%);
+  background: linear-gradient(
+    110deg,
+    transparent 22%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 78%
+  );
   transform: translateX(-130%);
   transition: transform 0.52s ease;
   pointer-events: none;
@@ -444,7 +457,11 @@ a {
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
-  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.16s ease;
 }
 
 .btn-ghost-pill:hover {
@@ -472,7 +489,9 @@ a {
   cursor: pointer;
   text-decoration: none;
   box-shadow: var(--keycap-shadow);
-  transition: transform 0.12s var(--ease-spring), box-shadow 0.12s ease;
+  transition:
+    transform 0.12s var(--ease-spring),
+    box-shadow 0.12s ease;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -506,7 +525,9 @@ a {
   cursor: pointer;
   text-decoration: none;
   box-shadow: var(--inner-top-highlight);
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -555,7 +576,10 @@ a {
   justify-content: space-between;
   padding: 10px 0 8px;
   border-radius: 24px;
-  transition: transform 0.2s var(--ease-spring), box-shadow 0.2s ease, border-color 0.2s ease;
+  transition:
+    transform 0.2s var(--ease-spring),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .hero-stage--drag {
@@ -749,7 +773,10 @@ a {
   font-size: 14px;
   font-weight: 500;
   text-align: left;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
 button.launcher-row {
@@ -762,7 +789,11 @@ button.launcher-row:hover {
 }
 
 .launcher-row--active {
-  background: linear-gradient(90deg, rgba(255, 179, 71, 0.14), rgba(255, 47, 58, 0.12));
+  background: linear-gradient(
+    90deg,
+    rgba(255, 179, 71, 0.14),
+    rgba(255, 47, 58, 0.12)
+  );
   border-color: rgba(255, 107, 74, 0.36);
   color: #ffffff;
 }
@@ -822,7 +853,9 @@ button.launcher-row:hover {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border-hairline-strong);
-  box-shadow: var(--inner-top-highlight), 0 12px 30px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    var(--inner-top-highlight),
+    0 12px 30px rgba(0, 0, 0, 0.55);
   font-size: 12px;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.88);
@@ -1124,7 +1157,10 @@ button.launcher-row:hover {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .album-section-pill:hover {
@@ -1190,9 +1226,14 @@ button.launcher-row:hover {
   overflow: hidden;
   background: var(--bg-glass-strong);
   border: 1px solid var(--border-hairline);
-  box-shadow: var(--inner-top-highlight), 0 10px 26px rgba(0, 0, 0, 0.48);
+  box-shadow:
+    var(--inner-top-highlight),
+    0 10px 26px rgba(0, 0, 0, 0.48);
   cursor: zoom-in;
-  transition: transform 0.24s var(--ease-spring), border-color 0.22s ease, box-shadow 0.22s ease;
+  transition:
+    transform 0.24s var(--ease-spring),
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
   animation: cardPopIn 0.4s var(--ease-spring) backwards;
 }
 
@@ -1309,7 +1350,9 @@ button.launcher-row:hover {
   pointer-events: none;
   opacity: 0;
   transform: translateY(6px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 
 .masonry-photo-card:hover .masonry-card-overlay,
@@ -1334,7 +1377,10 @@ button.launcher-row:hover {
   justify-content: center;
   cursor: pointer;
   text-decoration: none;
-  transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    transform 0.14s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .icon-action-btn:hover {
@@ -1512,7 +1558,9 @@ button.launcher-row:hover {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-hairline-strong);
-  box-shadow: var(--inner-top-highlight), 0 12px 28px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    var(--inner-top-highlight),
+    0 12px 28px rgba(0, 0, 0, 0.55);
   color: #ffffff;
 }
 
@@ -1558,7 +1606,9 @@ button.launcher-row:hover {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: opacity 0.25s ease, border-color 0.16s ease;
+  transition:
+    opacity 0.25s ease,
+    border-color 0.16s ease;
 }
 
 .fs-nav-btn--prev {
@@ -1594,7 +1644,9 @@ button.launcher-row:hover {
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .fs-pill-btn:hover {

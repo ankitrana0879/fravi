@@ -78,9 +78,9 @@ class JobQueueManager:
 
         if self.backend_name == "celery_redis":
             try:
-                from backend.app.celery_app import dispatch_extraction_task  # type: ignore
+                from app.celery_app import dispatch_extraction_task
 
-                if dispatch_extraction_task(job_id=job_id, *args, **kwargs):
+                if dispatch_extraction_task(job_id, *args, **kwargs):
                     return "celery_redis"
             except Exception:
                 pass

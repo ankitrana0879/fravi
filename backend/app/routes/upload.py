@@ -33,6 +33,34 @@ _IP_UPLOAD_LOCK = threading.Lock()
 _IP_UPLOAD_HISTORY: dict[str, list[float]] = {}
 
 
+_DISALLOWED_MAGIC_PREFIXES = (
+    b"%PDF-",
+    b"\x89PNG\r\n\x1a\n",
+    b"\xff\xd8\xff",
+    b"GIF8",
+    b"PK\x03\x04",
+    b"\x7fELF",
+    b"MZ",
+    b"<!DOCTYPE",
+    b"<!doctype",
+    b"<html",
+    b"<HTML",
+    b"<svg",
+    b"#!",
+)
+
+
+def _check_magic_bytes(first_chunk: bytes) -> None:
+    """Reject obvious non-video payloads (documents, images, archives, executables, HTML)."""
+    stripped = first_chunk.lstrip()
+    for prefix in _DISALLOWED_MAGIC_PREFIXES:
+        if first_chunk.startswith(prefix) or stripped.startswith(prefix):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File content does not look like a valid video stream.",
+            )
+
+
 def _enforce_ip_upload_rate_limit(request: Request) -> None:
     """Protect server from upload spam with a generous per-IP hourly limit."""
     ip = (request.client.host if request.client else None) or "unknown"
@@ -75,8 +103,7 @@ def _validate_upload_metadata(file: UploadFile) -> tuple[str, str]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                f"Unsupported media type '{content_type}' — "
-                "upload an MP4, MOV, or WEBM clip instead 😭"
+                f"Unsupported media type '{content_type}' — " "upload an MP4, MOV, or WEBM clip instead 😭"
             ),
         )
 
@@ -106,7 +133,11 @@ async def upload_video(request: Request, file: UploadFile = File(...)) -> Upload
 
     try:
         with destination.open("wb") as buffer:
+            first_chunk = True
             while chunk := await file.read(STREAM_CHUNK_BYTES):
+                if first_chunk:
+                    _check_magic_bytes(chunk[:64])
+                    first_chunk = False
                 total_bytes += len(chunk)
                 if total_bytes > MAX_UPLOAD_BYTES:
                     raise HTTPException(

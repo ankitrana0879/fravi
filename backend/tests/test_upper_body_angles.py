@@ -77,9 +77,29 @@ def _make_upper_body_pose(
 def _make_neutral_face() -> FaceAnalysisResult:
     lms = [[0.5, 0.16, 0.0] for _ in range(468)]
     bbox = FaceBoundingBox(0.42, 0.08, 0.58, 0.24, 0.16, 0.16, 0.025, 0.5, 0.16, 268, 50, 102, 102)
-    expr = ExpressionAnalysis("model face", ["model face"], 85.0, False, False, ExpressionSignals(0.1, 0, 0.05, 0, 0.1, 0, 0.9))
+    expr = ExpressionAnalysis(
+        "model face", ["model face"], 85.0, False, False, ExpressionSignals(0.1, 0, 0.05, 0, 0.1, 0, 0.9)
+    )
     jaw = JawlineAnalysis(80.0, "clean angle", JawlineMetrics(80, 80, 85, 80, 80, 85, 80, 150, 20))
-    face = DetectedFace(0, True, 1.0, 468, lms, HeadPose(2.0, -3.0, 1.0), 0.9, 0.9, 0.9, True, 0.025, 2.5, 1.0, [], bbox, expr, jaw)
+    face = DetectedFace(
+        0,
+        True,
+        1.0,
+        468,
+        lms,
+        HeadPose(2.0, -3.0, 1.0),
+        0.9,
+        0.9,
+        0.9,
+        True,
+        0.025,
+        2.5,
+        1.0,
+        [],
+        bbox,
+        expr,
+        jaw,
+    )
     return FaceAnalysisResult(True, 1, True, 0, face, [face])
 
 

@@ -17,4 +17,5 @@ class AngleCandidate:
 
 def analyze_frames(frame_paths: list[Path]) -> list[AngleCandidate]:
     """Analyze extracted frames for composition, lighting, and subject angle."""
+    _ = frame_paths
     raise NotImplementedError("Angle analysis pipeline will be implemented in the next milestone.")

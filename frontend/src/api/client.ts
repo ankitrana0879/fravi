@@ -2,7 +2,10 @@ export const MAX_UPLOAD_MB = 500;
 export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 export const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".webm"] as const;
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(
+  /\/+$/,
+  "",
+);
 
 export function resolveApiUrl(path: string): string {
   if (!path) return path;
@@ -15,7 +18,9 @@ function normalizeFrameUrls(frame: FrameMetadata): FrameMetadata {
   return {
     ...frame,
     url: resolveApiUrl(frame.url),
-    thumbnail_url: frame.thumbnail_url ? resolveApiUrl(frame.thumbnail_url) : frame.thumbnail_url,
+    thumbnail_url: frame.thumbnail_url
+      ? resolveApiUrl(frame.thumbnail_url)
+      : frame.thumbnail_url,
   };
 }
 
@@ -24,7 +29,9 @@ function normalizeAlbumUrls(album: AlbumResponse): AlbumResponse {
   const mapRanked = (rf: AlbumRankedFrame): AlbumRankedFrame => ({
     ...rf,
     url: resolveApiUrl(rf.url),
-    thumbnail_url: rf.thumbnail_url ? resolveApiUrl(rf.thumbnail_url) : rf.thumbnail_url,
+    thumbnail_url: rf.thumbnail_url
+      ? resolveApiUrl(rf.thumbnail_url)
+      : rf.thumbnail_url,
   });
   return {
     ...album,
@@ -354,14 +361,15 @@ export interface UpperBodyAnalysis {
   framing_note: string;
 }
 
-export const UPPER_BODY_FILTER_OPTIONS: Array<{ key: string; label: string }> = [
-  { key: "chest_forward", label: "chest pop, main angle 🔥" },
-  { key: "biceps_flexed", label: "bicep angle hits 💫" },
-  { key: "arm_definition", label: "arms looking defined rn 💪" },
-  { key: "shoulder_definition", label: "shoulders said hi 🙌" },
-  { key: "v_taper", label: "that V-taper tho ⚡" },
-  { key: "strong_upper_posture", label: "tall posture energy 👑" },
-];
+export const UPPER_BODY_FILTER_OPTIONS: Array<{ key: string; label: string }> =
+  [
+    { key: "chest_forward", label: "chest pop, main angle 🔥" },
+    { key: "biceps_flexed", label: "bicep angle hits 💫" },
+    { key: "arm_definition", label: "arms looking defined rn 💪" },
+    { key: "shoulder_definition", label: "shoulders said hi 🙌" },
+    { key: "v_taper", label: "that V-taper tho ⚡" },
+    { key: "strong_upper_posture", label: "tall posture energy 👑" },
+  ];
 
 export interface ForearmOrientation {
   left_direction: string;
@@ -652,7 +660,7 @@ function _uploadVideoOnce(
   file: File,
   onProgress: (percent: number) => void,
   signal?: AbortSignal,
-  onSlowConnection?: (isSlow: boolean) => void
+  onSlowConnection?: (isSlow: boolean) => void,
 ): Promise<UploadResponse> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -688,7 +696,10 @@ function _uploadVideoOnce(
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
-        const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+        const percent = Math.min(
+          100,
+          Math.round((event.loaded / event.total) * 100),
+        );
         lastPercent = percent;
         if (percent >= 80) {
           onSlowConnection?.(false);
@@ -718,8 +729,8 @@ function _uploadVideoOnce(
       onSlowConnection?.(false);
       reject(
         new Error(
-          "slow Wi-Fi moment 🐢 upload timed out after 2 min — check ur connection or retry!"
-        )
+          "slow Wi-Fi moment 🐢 upload timed out after 2 min — check ur connection or retry!",
+        ),
       );
     };
 
@@ -728,8 +739,8 @@ function _uploadVideoOnce(
       onSlowConnection?.(false);
       reject(
         new Error(
-          "bestie ur connection blinked or the backend is snoozing 📡 hit retry when ur back!"
-        )
+          "bestie ur connection blinked or the backend is snoozing 📡 hit retry when ur back!",
+        ),
       );
     };
 
@@ -747,7 +758,7 @@ export async function uploadVideo(
   file: File,
   onProgress: (percent: number) => void,
   signal?: AbortSignal,
-  onSlowConnection?: (isSlow: boolean) => void
+  onSlowConnection?: (isSlow: boolean) => void,
 ): Promise<UploadResponse> {
   const maxAttempts = 3;
   let lastError: unknown;
@@ -759,7 +770,10 @@ export async function uploadVideo(
       if (err instanceof DOMException && err.name === "AbortError") throw err;
       const msg = err instanceof Error ? err.message : "";
       const isClientReject =
-        msg.includes("Unsupported") || msg.includes("exceeds") || msg.includes("400") || msg.includes("413");
+        msg.includes("Unsupported") ||
+        msg.includes("exceeds") ||
+        msg.includes("400") ||
+        msg.includes("413");
       if (isClientReject || attempt === maxAttempts) throw err;
       await new Promise((r) => window.setTimeout(r, attempt * 900));
     }
@@ -769,16 +783,19 @@ export async function uploadVideo(
 
 export async function startExtraction(
   jobId: string,
-  options: ExtractOptions
+  options: ExtractOptions,
 ): Promise<ExtractionProgressResponse> {
-  const res = await fetch(resolveApiUrl(`/api/videos/${encodeURIComponent(jobId)}/extract`), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
+  const res = await fetch(
+    resolveApiUrl(`/api/videos/${encodeURIComponent(jobId)}/extract`),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(options),
     },
-    body: JSON.stringify(options),
-  });
+  );
 
   if (!res.ok) {
     const errPayload = await res.json().catch(() => null);
@@ -793,22 +810,30 @@ export async function startExtraction(
 }
 
 export async function fetchExtractionProgress(
-  jobId: string
+  jobId: string,
 ): Promise<ExtractionProgressResponse> {
-  const res = await fetch(resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/progress`), {
-    headers: { Accept: "application/json" },
-  });
+  const res = await fetch(
+    resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/progress`),
+    {
+      headers: { Accept: "application/json" },
+    },
+  );
   if (!res.ok) {
     throw new Error(`Failed to fetch extraction progress (${res.status})`);
   }
   return res.json() as Promise<ExtractionProgressResponse>;
 }
 
-export async function cancelExtraction(jobId: string): Promise<ExtractionProgressResponse> {
-  const res = await fetch(resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/cancel`), {
-    method: "POST",
-    headers: { Accept: "application/json" },
-  });
+export async function cancelExtraction(
+  jobId: string,
+): Promise<ExtractionProgressResponse> {
+  const res = await fetch(
+    resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/cancel`),
+    {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    },
+  );
   if (!res.ok) {
     throw new Error(`Failed to cancel job (${res.status})`);
   }
@@ -817,16 +842,19 @@ export async function cancelExtraction(jobId: string): Promise<ExtractionProgres
 
 export async function retryExtraction(
   jobId: string,
-  options?: ExtractOptions
+  options?: ExtractOptions,
 ): Promise<ExtractionProgressResponse> {
-  const res = await fetch(resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/retry`), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
+  const res = await fetch(
+    resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/retry`),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: options ? JSON.stringify(options) : undefined,
     },
-    body: options ? JSON.stringify(options) : undefined,
-  });
+  );
   if (!res.ok) {
     throw new Error(`Failed to retry job (${res.status})`);
   }
@@ -837,10 +865,15 @@ export function getExtractionStreamUrl(jobId: string): string {
   return resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/stream`);
 }
 
-export async function fetchJobFrames(jobId: string): Promise<JobFramesResponse> {
-  const res = await fetch(resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/frames`), {
-    headers: { Accept: "application/json" },
-  });
+export async function fetchJobFrames(
+  jobId: string,
+): Promise<JobFramesResponse> {
+  const res = await fetch(
+    resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/frames`),
+    {
+      headers: { Accept: "application/json" },
+    },
+  );
   if (!res.ok) {
     throw new Error(`Failed to fetch extracted frames (${res.status})`);
   }
@@ -901,16 +934,19 @@ export const TRENDING_VIBE_CHIPS: string[] = [
 
 export async function rescoreJobFrames(
   jobId: string,
-  weights: FireScoreWeights
+  weights: FireScoreWeights,
 ): Promise<JobFramesResponse> {
-  const res = await fetch(resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/rescore`), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
+  const res = await fetch(
+    resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/rescore`),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(weights),
     },
-    body: JSON.stringify(weights),
-  });
+  );
   if (!res.ok) {
     throw new Error(`Failed to rescore frames (${res.status})`);
   }
@@ -921,34 +957,38 @@ export async function rescoreJobFrames(
 export async function searchFramesByVibe(
   jobId: string,
   vibe: string,
-  topK = 12
+  topK = 12,
 ): Promise<VibeSearchResponse> {
-  const res = await fetch(resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/vibe-search`), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
+  const res = await fetch(
+    resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}/vibe-search`),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ vibe, top_k: topK, use_llm: true }),
     },
-    body: JSON.stringify({ vibe, top_k: topK, use_llm: true }),
-  });
+  );
   if (!res.ok) {
     throw new Error(`Vibe search failed (${res.status})`);
   }
   return res.json() as Promise<VibeSearchResponse>;
 }
 
-export const EXPRESSION_FILTER_OPTIONS: Array<{ key: string; label: string }> = [
-  { key: "smiling", label: "smiling 😄" },
-  { key: "soft smile", label: "soft smile 🙂" },
-  { key: "laughing", label: "laughing 😂" },
-  { key: "smirk", label: "smirk 😏" },
-  { key: "model face", label: "model face 🧊" },
-  { key: "serious/intense", label: "serious / intense 😤" },
-  { key: "candid/off-guard", label: "candid / off-guard 📸" },
-  { key: "eyebrow raised", label: "eyebrow raised 🤨" },
-  { key: "mouth slightly open", label: "mouth slightly open 😮" },
-  { key: "eyes closed/blink", label: "eyes closed / blink 😌" },
-];
+export const EXPRESSION_FILTER_OPTIONS: Array<{ key: string; label: string }> =
+  [
+    { key: "smiling", label: "smiling 😄" },
+    { key: "soft smile", label: "soft smile 🙂" },
+    { key: "laughing", label: "laughing 😂" },
+    { key: "smirk", label: "smirk 😏" },
+    { key: "model face", label: "model face 🧊" },
+    { key: "serious/intense", label: "serious / intense 😤" },
+    { key: "candid/off-guard", label: "candid / off-guard 📸" },
+    { key: "eyebrow raised", label: "eyebrow raised 🤨" },
+    { key: "mouth slightly open", label: "mouth slightly open 😮" },
+    { key: "eyes closed/blink", label: "eyes closed / blink 😌" },
+  ];
 
 export type AlbumMatchMode = "AND" | "OR";
 
@@ -1158,12 +1198,18 @@ export interface AlbumResponse {
   fallback_message?: string | null;
   sections: AlbumSection[];
   ranked_frames: AlbumRankedFrame[];
-  parsed_rules?: Array<{ rule_id: string; label: string; source_phrase: string }>;
+  parsed_rules?: Array<{
+    rule_id: string;
+    label: string;
+    source_phrase: string;
+  }>;
   unmeasured_text_note?: string | null;
   created_at: string;
 }
 
-export async function createAlbum(payload: AlbumCreateRequest): Promise<AlbumResponse> {
+export async function createAlbum(
+  payload: AlbumCreateRequest,
+): Promise<AlbumResponse> {
   if (payload.job_id === "demo_standalone") {
     return _buildStandaloneAlbum(payload);
   }
@@ -1183,7 +1229,7 @@ export async function createAlbum(payload: AlbumCreateRequest): Promise<AlbumRes
 
 export async function regenerateAlbum(
   albumId: string,
-  payload: AlbumRegenerateRequest
+  payload: AlbumRegenerateRequest,
 ): Promise<AlbumResponse> {
   const res = await fetch(
     resolveApiUrl(`/api/albums/${encodeURIComponent(albumId)}/regenerate`),
@@ -1194,7 +1240,7 @@ export async function regenerateAlbum(
         Accept: "application/json",
       },
       body: JSON.stringify(payload),
-    }
+    },
   );
   if (!res.ok) {
     throw new Error(`Album regeneration failed (${res.status})`);
@@ -1203,9 +1249,12 @@ export async function regenerateAlbum(
 }
 
 export async function fetchAlbumById(albumId: string): Promise<AlbumResponse> {
-  const res = await fetch(resolveApiUrl(`/api/albums/${encodeURIComponent(albumId)}`), {
-    headers: { Accept: "application/json" },
-  });
+  const res = await fetch(
+    resolveApiUrl(`/api/albums/${encodeURIComponent(albumId)}`),
+    {
+      headers: { Accept: "application/json" },
+    },
+  );
   if (!res.ok) {
     throw new Error(`Album lookup failed (${res.status})`);
   }
@@ -1213,13 +1262,19 @@ export async function fetchAlbumById(albumId: string): Promise<AlbumResponse> {
 }
 
 export function getOriginalFrameDownloadUrl(frameUrl: string): string {
-  if (frameUrl.startsWith("data:") || frameUrl.startsWith("blob:")) return frameUrl;
+  if (frameUrl.startsWith("data:") || frameUrl.startsWith("blob:"))
+    return frameUrl;
   const full = resolveApiUrl(frameUrl);
   return full.includes("?") ? `${full}&download=1` : `${full}?download=1`;
 }
 
-export function getAlbumZipUrl(albumId: string, favoriteIds?: string[]): string {
-  const base = resolveApiUrl(`/api/albums/${encodeURIComponent(albumId)}/download.zip`);
+export function getAlbumZipUrl(
+  albumId: string,
+  favoriteIds?: string[],
+): string {
+  const base = resolveApiUrl(
+    `/api/albums/${encodeURIComponent(albumId)}/download.zip`,
+  );
   if (favoriteIds && favoriteIds.length > 0) {
     return `${base}?frame_ids=${encodeURIComponent(favoriteIds.join(","))}`;
   }
@@ -1284,10 +1339,13 @@ export async function purgeAllUserData(): Promise<PurgeResponse> {
 }
 
 export async function deleteJobData(jobId: string): Promise<PurgeResponse> {
-  const res = await fetch(resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}`), {
-    method: "DELETE",
-    headers: { Accept: "application/json" },
-  });
+  const res = await fetch(
+    resolveApiUrl(`/api/jobs/${encodeURIComponent(jobId)}`),
+    {
+      method: "DELETE",
+      headers: { Accept: "application/json" },
+    },
+  );
   if (!res.ok) {
     throw new Error(`Failed to delete session job (${res.status})`);
   }
@@ -1301,40 +1359,153 @@ export interface DemoLoadResponse {
   album: AlbumResponse;
 }
 
-function _makeDemoSvgUrl(idx: number, accentA: string, accentB: string, label: string): string {
+function _makeDemoSvgUrl(
+  idx: number,
+  accentA: string,
+  accentB: string,
+  label: string,
+): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0d0e13"/><stop offset="55%" stop-color="${accentA}" stop-opacity="0.55"/><stop offset="100%" stop-color="${accentB}" stop-opacity="0.72"/></linearGradient><radialGradient id="s" cx="50%" cy="38%" r="48%"><stop offset="0%" stop-color="#fff3e0" stop-opacity="0.34"/><stop offset="100%" stop-color="#07080a" stop-opacity="0"/></radialGradient></defs><rect width="900" height="1200" fill="#07080a"/><rect width="900" height="1200" fill="url(#g)"/><circle cx="450" cy="430" r="360" fill="url(#s)"/><ellipse cx="450" cy="400" rx="115" ry="145" fill="#181920" stroke="#ffb347" stroke-opacity="0.35" stroke-width="3"/><path d="M235 1040c25-210 115-315 215-315s190 105 215 315z" fill="#15161c" stroke="#ff6b4a" stroke-opacity="0.35" stroke-width="3"/><text x="450" y="1125" text-anchor="middle" fill="#ffffff" fill-opacity="0.65" font-family="Inter,sans-serif" font-size="28">${label} · #${idx + 1}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 const _DEMO_SPECS = [
-  { id: "d1", label: "Golden Hour", a: "#ffb347", b: "#ff6b4a", tags: ["smiling", "eyes_open", "looking_at_camera", "soft_smile"], score: 94 },
-  { id: "d2", label: "Crimson Editorial", a: "#ff6b4a", b: "#ff2f3a", tags: ["eyes_open", "jawline", "side_profile"], score: 92 },
-  { id: "d3", label: "Studio Candid", a: "#ffb347", b: "#ff2f3a", tags: ["smiling", "eyes_open", "looking_away", "candid"], score: 90 },
-  { id: "d4", label: "Gym Flex", a: "#ff2f3a", b: "#ffb347", tags: ["eyes_open", "flexed_arms", "arms_up"], score: 89 },
-  { id: "d5", label: "Soft Glow", a: "#ffb347", b: "#ff6b4a", tags: ["smiling", "eyes_open", "looking_at_camera", "soft_smile"], score: 88 },
-  { id: "d6", label: "Sharp Profile", a: "#ff6b4a", b: "#ff2f3a", tags: ["eyes_open", "jawline", "three_quarter"], score: 87 },
-  { id: "d7", label: "Moody Portrait", a: "#ff2f3a", b: "#1e1f26", tags: ["eyes_open", "dark", "looking_at_camera"], score: 85 },
-  { id: "d8", label: "Warm Laugh", a: "#ffb347", b: "#ff6b4a", tags: ["smiling", "eyes_open", "laughing", "candid"], score: 84 },
-  { id: "d9", label: "Clean Frame", a: "#ff6b4a", b: "#ffb347", tags: ["eyes_open", "looking_at_camera"], score: 82 },
-  { id: "d10", label: "Final Take", a: "#ff2f3a", b: "#ffb347", tags: ["smiling", "eyes_open", "soft_smile"], score: 80 },
+  {
+    id: "d1",
+    label: "Golden Hour",
+    a: "#ffb347",
+    b: "#ff6b4a",
+    tags: ["smiling", "eyes_open", "looking_at_camera", "soft_smile"],
+    score: 94,
+  },
+  {
+    id: "d2",
+    label: "Crimson Editorial",
+    a: "#ff6b4a",
+    b: "#ff2f3a",
+    tags: ["eyes_open", "jawline", "side_profile"],
+    score: 92,
+  },
+  {
+    id: "d3",
+    label: "Studio Candid",
+    a: "#ffb347",
+    b: "#ff2f3a",
+    tags: ["smiling", "eyes_open", "looking_away", "candid"],
+    score: 90,
+  },
+  {
+    id: "d4",
+    label: "Gym Flex",
+    a: "#ff2f3a",
+    b: "#ffb347",
+    tags: ["eyes_open", "flexed_arms", "arms_up"],
+    score: 89,
+  },
+  {
+    id: "d5",
+    label: "Soft Glow",
+    a: "#ffb347",
+    b: "#ff6b4a",
+    tags: ["smiling", "eyes_open", "looking_at_camera", "soft_smile"],
+    score: 88,
+  },
+  {
+    id: "d6",
+    label: "Sharp Profile",
+    a: "#ff6b4a",
+    b: "#ff2f3a",
+    tags: ["eyes_open", "jawline", "three_quarter"],
+    score: 87,
+  },
+  {
+    id: "d7",
+    label: "Moody Portrait",
+    a: "#ff2f3a",
+    b: "#1e1f26",
+    tags: ["eyes_open", "dark", "looking_at_camera"],
+    score: 85,
+  },
+  {
+    id: "d8",
+    label: "Warm Laugh",
+    a: "#ffb347",
+    b: "#ff6b4a",
+    tags: ["smiling", "eyes_open", "laughing", "candid"],
+    score: 84,
+  },
+  {
+    id: "d9",
+    label: "Clean Frame",
+    a: "#ff6b4a",
+    b: "#ffb347",
+    tags: ["eyes_open", "looking_at_camera"],
+    score: 82,
+  },
+  {
+    id: "d10",
+    label: "Final Take",
+    a: "#ff2f3a",
+    b: "#ffb347",
+    tags: ["smiling", "eyes_open", "soft_smile"],
+    score: 80,
+  },
 ];
 
 function _buildStandaloneAlbum(payload: AlbumCreateRequest): AlbumResponse {
   const txt = (payload.custom_text || "").toLowerCase();
-  const parsedRules: Array<{ rule_id: string; label: string; source_phrase: string }> = [];
-  if (txt.includes("eyes open")) parsedRules.push({ rule_id: "eyes_open", label: "eyes open", source_phrase: "eyes open" });
-  if (txt.includes("smil")) parsedRules.push({ rule_id: "smiling", label: "smiling", source_phrase: "smiling" });
-  if (txt.includes("looking at camera")) parsedRules.push({ rule_id: "looking_at_camera", label: "looking at camera", source_phrase: "looking at camera" });
-  if (txt.includes("dark")) parsedRules.push({ rule_id: "dark", label: "dark / moody", source_phrase: "dark" });
-  if (txt.includes("arms up")) parsedRules.push({ rule_id: "arms_up", label: "arms up", source_phrase: "arms up" });
+  const parsedRules: Array<{
+    rule_id: string;
+    label: string;
+    source_phrase: string;
+  }> = [];
+  if (txt.includes("eyes open"))
+    parsedRules.push({
+      rule_id: "eyes_open",
+      label: "eyes open",
+      source_phrase: "eyes open",
+    });
+  if (txt.includes("smil"))
+    parsedRules.push({
+      rule_id: "smiling",
+      label: "smiling",
+      source_phrase: "smiling",
+    });
+  if (txt.includes("looking at camera"))
+    parsedRules.push({
+      rule_id: "looking_at_camera",
+      label: "looking at camera",
+      source_phrase: "looking at camera",
+    });
+  if (txt.includes("dark"))
+    parsedRules.push({
+      rule_id: "dark",
+      label: "dark / moody",
+      source_phrase: "dark",
+    });
+  if (txt.includes("arms up"))
+    parsedRules.push({
+      rule_id: "arms_up",
+      label: "arms up",
+      source_phrase: "arms up",
+    });
 
-  const scored = _DEMO_SPECS.map((d, i) => {
-    const url = _makeDemoSvgUrl(i, d.a, d.b, d.label);
-    const ruleHits = parsedRules.filter((r) => d.tags.includes(r.rule_id)).length;
-    const poseHits = payload.poses.filter((p) => d.tags.some((t) => p.includes(t) || t.includes(p))).length;
-    const boost = ruleHits * 25 + poseHits * 10 + (payload.min_jawline_score && d.tags.includes("jawline") ? 18 : 0);
-    return { d, url, finalScore: d.score + boost, idx: i };
-  }).sort((a, b) => b.finalScore - a.finalScore);
+  const scored = _DEMO_SPECS
+    .map((d, i) => {
+      const url = _makeDemoSvgUrl(i, d.a, d.b, d.label);
+      const ruleHits = parsedRules.filter((r) =>
+        d.tags.includes(r.rule_id),
+      ).length;
+      const poseHits = payload.poses.filter((p) =>
+        d.tags.some((t) => p.includes(t) || t.includes(p)),
+      ).length;
+      const boost =
+        ruleHits * 25 +
+        poseHits * 10 +
+        (payload.min_jawline_score && d.tags.includes("jawline") ? 18 : 0);
+      return { d, url, finalScore: d.score + boost, idx: i };
+    })
+    .sort((a, b) => b.finalScore - a.finalScore);
 
   const ranked_frames: AlbumRankedFrame[] = scored.map((entry, rankIdx) => ({
     frame_id: entry.d.id,
@@ -1379,7 +1550,14 @@ function _buildStandaloneAlbum(payload: AlbumCreateRequest): AlbumResponse {
     parsed_rules: parsedRules,
     unmeasured_text_note: null,
     sections: [
-      { key: "top_picks", title: "Top picks", emoji: "🔥", subtitle: "Best demo frames", frame_count: ranked_frames.length, frames: ranked_frames },
+      {
+        key: "top_picks",
+        title: "Top picks",
+        emoji: "🔥",
+        subtitle: "Best demo frames",
+        frame_count: ranked_frames.length,
+        frames: ranked_frames,
+      },
     ],
     ranked_frames,
     created_at: new Date().toISOString(),
@@ -1474,7 +1652,10 @@ export async function loadDemoExperience(): Promise<DemoLoadResponse> {
     const data = (await res.json()) as DemoLoadResponse;
     return {
       ...data,
-      frames: { ...data.frames, frames: data.frames.frames.map(normalizeFrameUrls) },
+      frames: {
+        ...data.frames,
+        frames: data.frames.frames.map(normalizeFrameUrls),
+      },
       album: normalizeAlbumUrls(data.album),
     };
   } catch {

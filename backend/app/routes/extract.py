@@ -16,7 +16,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import cv2
 import numpy as np
 from fastapi import APIRouter, Body, HTTPException, status
 from fastapi.responses import FileResponse, StreamingResponse
@@ -31,8 +30,8 @@ from app.config import (
 from app.schemas import (
     BodyPoseSchema,
     EdgeNoticeSchema,
-    ExtractRequest,
     ExtractionProgressResponse,
+    ExtractRequest,
     FaceAnalysisSchema,
     FireScoreResultSchema,
     FireScoreWeightsSchema,
@@ -185,7 +184,6 @@ def _run_extraction_worker(
     def _update_fields(**updates: object) -> None:
         nonlocal last_disk_persist, last_disk_status, last_disk_progress
         next_state: ExtractionProgressResponse | None = None
-        should_persist = False
         with _PROGRESS_LOCK:
             cur = _PROGRESS_STORE.get(job_id)
             if cur is None:
@@ -200,7 +198,6 @@ def _run_extraction_worker(
                 or abs(next_state.progress - last_disk_progress) >= 4
                 or (now_mono - last_disk_persist) >= 1.5
             ):
-                should_persist = True
                 last_disk_persist = now_mono
                 last_disk_status = next_state.status
                 last_disk_progress = next_state.progress
@@ -256,9 +253,7 @@ def _run_extraction_worker(
                 if not raw_frames or "width" not in meta_dict or "height" not in meta_dict:
                     return None
                 resumed_frames = [
-                    ExtractedFrame(**f)
-                    for f in raw_frames
-                    if Path(str(f.get("path", ""))).is_file()
+                    ExtractedFrame(**f) for f in raw_frames if Path(str(f.get("path", ""))).is_file()
                 ]
                 if not resumed_frames:
                     return None
@@ -271,9 +266,8 @@ def _run_extraction_worker(
                     duration_seconds=float(meta_dict.get("duration_seconds", 0.0)),
                     fps=float(meta_dict.get("fps", 0.0)),
                     codec_name=str(meta_dict.get("codec_name", "unknown")),
-                    orientation=meta_dict.get("orientation") or compute_orientation(
-                        int(meta_dict["width"]), int(meta_dict["height"])
-                    ),
+                    orientation=meta_dict.get("orientation")
+                    or compute_orientation(int(meta_dict["width"]), int(meta_dict["height"])),
                 )
                 return ExtractionResult(
                     video_id=job_id,
@@ -347,15 +341,22 @@ def _run_extraction_worker(
         ]
         # Ultimate invariant guard: never allow 0 frames forward when extracted frames exist
         if not kept_frame_items and result.frames:
-            logger.warning("[job=%s] technical_filter yielded 0 kept frames; forcing all extracted frames forward", job_id)
+            logger.warning(
+                "[job=%s] technical_filter yielded 0 kept frames; forcing all extracted frames forward",
+                job_id,
+            )
             for idx_f, frame in enumerate(result.frames):
                 assessments[frame.frame_id] = FrameQualityAssessment(
                     frame_id=frame.frame_id,
-                    quality_score=assessments[frame.frame_id].quality_score if frame.frame_id in assessments else 50.0,
+                    quality_score=(
+                        assessments[frame.frame_id].quality_score if frame.frame_id in assessments else 50.0
+                    ),
                     phash=assessments[frame.frame_id].phash if frame.frame_id in assessments else "0" * 16,
-                    metrics=assessments[frame.frame_id].metrics
-                    if frame.frame_id in assessments
-                    else FrameQualityMetrics(50.0, 20.0, 50.0, 50.0, "ok", 100.0, 50.0, 2.0, 80.0, 1.0),
+                    metrics=(
+                        assessments[frame.frame_id].metrics
+                        if frame.frame_id in assessments
+                        else FrameQualityMetrics(50.0, 20.0, 50.0, 50.0, "ok", 100.0, 50.0, 2.0, 80.0, 1.0)
+                    ),
                     kept=True,
                     discard_reason=None,
                     cluster_id=f"cluster_{(idx_f // 2) + 1:03d}",
@@ -392,15 +393,15 @@ def _run_extraction_worker(
         weights_cfg = options.fire_weights or FireScoreWeightsSchema()
         fire_weights = FireScoreWeights(**weights_cfg.model_dump())
 
-        face_results: dict[str, object] = {}
-        pose_results: dict[str, object] = {}
-        pose_tag_results: dict[str, object] = {}
-        hand_results: dict[str, object] = {}
-        upper_body_results: dict[str, object] = {}
-        gym_fit_results: dict[str, object] = {}
-        pose_library_results: dict[str, object] = {}
-        fire_results: dict[str, dict[str, object]] = {}
-        all_clip_embeddings: dict[str, object] = {}
+        face_results: dict[str, Any] = {}
+        pose_results: dict[str, Any] = {}
+        pose_tag_results: dict[str, Any] = {}
+        hand_results: dict[str, Any] = {}
+        upper_body_results: dict[str, Any] = {}
+        gym_fit_results: dict[str, Any] = {}
+        pose_library_results: dict[str, Any] = {}
+        fire_results: dict[str, dict[str, Any]] = {}
+        all_clip_embeddings: dict[str, Any] = {}
 
         batch_size = 1 if is_lightweight else 16
         total_kept = len(kept_frame_items)
@@ -438,10 +439,7 @@ def _run_extraction_worker(
                     raise
                 except Exception as exc:
                     logger.warning("[job=%s] face batch failed cleanly -> neutral fallback: %s", job_id, exc)
-                    return {
-                        fid: FaceAnalysisResult(False, 0, True, None, None, [])
-                        for fid, _ in batch_items
-                    }
+                    return {fid: FaceAnalysisResult(False, 0, True, None, None, []) for fid, _ in batch_items}
 
             def _safe_poses() -> dict[str, Any]:
                 if is_lightweight:
@@ -464,7 +462,9 @@ def _run_extraction_worker(
                 except JobCancelledError:
                     raise
                 except Exception as exc:
-                    logger.warning("[job=%s] clip/laion batch failed cleanly -> neutral fallback: %s", job_id, exc)
+                    logger.warning(
+                        "[job=%s] clip/laion batch failed cleanly -> neutral fallback: %s", job_id, exc
+                    )
                     return {
                         fid: LaionAestheticResult(50.0, 5.25, "LAION fallback", False)
                         for fid, _ in batch_items
@@ -485,8 +485,7 @@ def _run_extraction_worker(
 
             if is_lightweight:
                 batch_hands = {
-                    fid: HandGestureAnalysisResult(False, 0, [], [], [], [], None)
-                    for fid, _ in batch_items
+                    fid: HandGestureAnalysisResult(False, 0, [], [], [], [], None) for fid, _ in batch_items
                 }
             else:
                 try:
@@ -506,7 +505,7 @@ def _run_extraction_worker(
                         for fid, _ in batch_items
                     }
 
-            def _score_rule_and_fire(item: tuple[str, Path]) -> tuple[str, dict[str, object]]:
+            def _score_rule_and_fire(item: tuple[str, Path]) -> tuple[str, dict[str, Any]]:
                 fid, _fpath = item
                 bgr = preloaded_bgrs[fid]
                 f_res = batch_faces.get(fid)
@@ -619,7 +618,7 @@ def _run_extraction_worker(
                 ub_tags = bundle["ub_tags"]
                 gf_tags = bundle["gf_tags"]
                 lib_tags = bundle["lib_tags"]
-                fire_dict = bundle["fire_dict"]  # type: ignore[assignment]
+                fire_dict = bundle["fire_dict"]
 
                 face_results[fid] = f_res
                 pose_results[fid] = p_res
@@ -628,17 +627,17 @@ def _run_extraction_worker(
                 upper_body_results[fid] = ub_tags
                 gym_fit_results[fid] = gf_tags
                 pose_library_results[fid] = lib_tags
-                fire_results[fid] = fire_dict  # type: ignore[assignment]
+                fire_results[fid] = fire_dict
 
                 entry = manifest_by_id[fid]
-                raw_face_dict = f_res.to_dict() if f_res is not None else None  # type: ignore[union-attr]
+                raw_face_dict = f_res.to_dict() if f_res is not None else None
                 entry["face_analysis"] = strip_biometric_templates(raw_face_dict)
-                entry["body_pose"] = p_res.to_dict() if p_res is not None else None  # type: ignore[union-attr]
-                entry["pose_tags"] = p_tags.to_dict()  # type: ignore[union-attr]
-                entry["hand_gestures"] = h_res.to_dict() if h_res is not None else None  # type: ignore[union-attr]
-                entry["upper_body_angles"] = ub_tags.to_dict()  # type: ignore[union-attr]
-                entry["gym_fit_poses"] = gf_tags.to_dict()  # type: ignore[union-attr]
-                entry["pose_library"] = lib_tags.to_dict()  # type: ignore[union-attr]
+                entry["body_pose"] = p_res.to_dict() if p_res is not None else None
+                entry["pose_tags"] = p_tags.to_dict()
+                entry["hand_gestures"] = h_res.to_dict() if h_res is not None else None
+                entry["upper_body_angles"] = ub_tags.to_dict()
+                entry["gym_fit_poses"] = gf_tags.to_dict()
+                entry["pose_library"] = lib_tags.to_dict()
                 entry["fire_score_data"] = fire_dict
                 batch_meta_list.append(_build_frame_metadata(job_id, entry).model_dump())
 
@@ -674,28 +673,28 @@ def _run_extraction_worker(
 
         pose_tag_counts: dict[str, int] = {}
         for tag_res in pose_tag_results.values():
-            for key in tag_res.tag_keys:  # type: ignore[attr-defined]
+            for key in tag_res.tag_keys:
                 pose_tag_counts[key] = pose_tag_counts.get(key, 0) + 1
 
         pose_library_tag_counts: dict[str, int] = {}
         for lib_res in pose_library_results.values():
-            for pid in lib_res.match_ids:  # type: ignore[attr-defined]
+            for pid in lib_res.match_ids:
                 pose_library_tag_counts[pid] = pose_library_tag_counts.get(pid, 0) + 1
 
-        hands_detected_frames = sum(1 for res in hand_results.values() if res.has_hands)  # type: ignore[attr-defined]
+        hands_detected_frames = sum(1 for res in hand_results.values() if res.has_hands)
         gesture_tag_counts: dict[str, int] = {}
         for h_res in hand_results.values():
-            for key in h_res.gesture_keys:  # type: ignore[attr-defined]
+            for key in h_res.gesture_keys:
                 gesture_tag_counts[key] = gesture_tag_counts.get(key, 0) + 1
 
         upper_body_tag_counts: dict[str, int] = {}
         for ub_res in upper_body_results.values():
-            for key in ub_res.tag_keys:  # type: ignore[attr-defined]
+            for key in ub_res.tag_keys:
                 upper_body_tag_counts[key] = upper_body_tag_counts.get(key, 0) + 1
 
         gym_fit_tag_counts: dict[str, int] = {}
         for gf_res in gym_fit_results.values():
-            for key in gf_res.tag_keys:  # type: ignore[attr-defined]
+            for key in gf_res.tag_keys:
                 gym_fit_tag_counts[key] = gym_fit_tag_counts.get(key, 0) + 1
 
         peak_fire_score, banger_count = normalize_video_fire_scores(fire_results)
@@ -706,31 +705,47 @@ def _run_extraction_worker(
         fire_scores = [float(res["fire_score"]) for res in fire_results.values()]
         avg_fire_score = round(sum(fire_scores) / len(fire_scores), 2) if fire_scores else 0.0
 
-        faces_detected_frames = sum(1 for res in face_results.values() if res.has_face)  # type: ignore[attr-defined]
-        no_face_frames = sum(1 for res in face_results.values() if not res.has_face)  # type: ignore[attr-defined]
+        faces_detected_frames = sum(1 for res in face_results.values() if res.has_face)
+        no_face_frames = sum(1 for res in face_results.values() if not res.has_face)
         multi_person_frames = sum(1 for res in face_results.values() if getattr(res, "face_count", 0) >= 2)
-        poses_detected_frames = sum(1 for res in pose_results.values() if res.has_pose)  # type: ignore[attr-defined]
+        poses_detected_frames = sum(1 for res in pose_results.values() if res.has_pose)
         appeal_scores = [
-            res.main_face.expression.expression_appeal_score  # type: ignore[attr-defined]
+            res.main_face.expression.expression_appeal_score
             for res in face_results.values()
-            if res.has_face and res.main_face is not None and res.main_face.expression is not None  # type: ignore[attr-defined]
+            if res.has_face and res.main_face is not None and res.main_face.expression is not None
         ]
-        avg_expression_appeal = (
-            round(sum(appeal_scores) / len(appeal_scores), 2) if appeal_scores else 50.0
-        )
+        avg_expression_appeal = round(sum(appeal_scores) / len(appeal_scores), 2) if appeal_scores else 50.0
         jawline_scores = [
-            res.main_face.jawline.jawline_score  # type: ignore[attr-defined]
+            res.main_face.jawline.jawline_score
             for res in face_results.values()
-            if res.has_face and res.main_face is not None and res.main_face.jawline is not None  # type: ignore[attr-defined]
+            if res.has_face and res.main_face is not None and res.main_face.jawline is not None
         ]
-        avg_jawline_score = (
-            round(sum(jawline_scores) / len(jawline_scores), 2) if jawline_scores else 50.0
-        )
+        avg_jawline_score = round(sum(jawline_scores) / len(jawline_scores), 2) if jawline_scores else 50.0
 
-        _record_stage("face", total_kept, total_kept, detected=faces_detected_frames, neutral_fallback=no_face_frames)
-        _record_stage("pose", total_kept, total_kept, detected=poses_detected_frames, neutral_fallback=total_kept - poses_detected_frames)
-        _record_stage("expression", total_kept, total_kept, scored=len(appeal_scores), neutral_fallback=total_kept - len(appeal_scores))
-        _record_stage("jawline", total_kept, total_kept, scored=len(jawline_scores), neutral_fallback=total_kept - len(jawline_scores))
+        _record_stage(
+            "face", total_kept, total_kept, detected=faces_detected_frames, neutral_fallback=no_face_frames
+        )
+        _record_stage(
+            "pose",
+            total_kept,
+            total_kept,
+            detected=poses_detected_frames,
+            neutral_fallback=total_kept - poses_detected_frames,
+        )
+        _record_stage(
+            "expression",
+            total_kept,
+            total_kept,
+            scored=len(appeal_scores),
+            neutral_fallback=total_kept - len(appeal_scores),
+        )
+        _record_stage(
+            "jawline",
+            total_kept,
+            total_kept,
+            scored=len(jawline_scores),
+            neutral_fallback=total_kept - len(jawline_scores),
+        )
         _record_stage("aesthetic", total_kept, len(fire_results), avg_fire=avg_fire_score)
         _record_stage(
             "ranking",
@@ -787,7 +802,9 @@ def _run_extraction_worker(
         manifest["analysis_cached_at"] = datetime.now(timezone.utc).isoformat()
         manifest["biometric_templates_stored"] = False
         manifest["face_data_ephemeral"] = True
-        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        manifest_tmp = manifest_path.with_suffix(".json.tmp")
+        manifest_tmp.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        os.replace(manifest_tmp, manifest_path)
 
         elapsed = round(time.perf_counter() - started_at, 2)
         completed_state = ExtractionProgressResponse(
@@ -966,14 +983,17 @@ def recover_unfinished_jobs_on_startup(auto_resume: bool = True) -> dict[str, st
                         include_keyframes=True,
                         image_format=DEFAULT_IMAGE_FORMAT,
                     )
-                    done_state = (job.extraction or ExtractionProgressResponse(
-                        job_id=job_id,
-                        status="completed",
-                        progress=100,
-                        message="analysis recovered after restart",
-                        sample_fps=opts.sample_fps,
-                        image_format=opts.image_format,
-                    )).model_copy(
+                    done_state = (
+                        job.extraction
+                        or ExtractionProgressResponse(
+                            job_id=job_id,
+                            status="completed",
+                            progress=100,
+                            message="analysis recovered after restart",
+                            sample_fps=opts.sample_fps,
+                            image_format=opts.image_format,
+                        )
+                    ).model_copy(
                         update={
                             "status": "completed",
                             "progress": 100,
@@ -995,7 +1015,9 @@ def recover_unfinished_jobs_on_startup(auto_resume: bool = True) -> dict[str, st
             image_format=DEFAULT_IMAGE_FORMAT,
         )
         if auto_resume and video_path.is_file():
-            logger.info("[job=%s] recovering unfinished job (was %s) from last checkpoint", job_id, job.status)
+            logger.info(
+                "[job=%s] recovering unfinished job (was %s) from last checkpoint", job_id, job.status
+            )
             _enqueue_job(
                 job_id,
                 job_file,
@@ -1011,14 +1033,17 @@ def recover_unfinished_jobs_on_startup(auto_resume: bool = True) -> dict[str, st
                 if can_retry
                 else "Server restarted mid-job and source video is no longer available."
             )
-            interrupted_state = (job.extraction or ExtractionProgressResponse(
-                job_id=job_id,
-                status="interrupted",
-                progress=0,
-                message="the server restarted mid-job",
-                sample_fps=opts.sample_fps,
-                image_format=opts.image_format,
-            )).model_copy(
+            interrupted_state = (
+                job.extraction
+                or ExtractionProgressResponse(
+                    job_id=job_id,
+                    status="interrupted",
+                    progress=0,
+                    message="the server restarted mid-job",
+                    sample_fps=opts.sample_fps,
+                    image_format=opts.image_format,
+                )
+            ).model_copy(
                 update={
                     "status": "interrupted",
                     "message": "the server restarted mid-job",
@@ -1078,14 +1103,18 @@ async def cancel_extraction_job(job_id: str) -> ExtractionProgressResponse:
         return cur
 
     opts = job.last_extract_options or ExtractRequest()
-    cancelled_state = (cur.model_copy() if cur else ExtractionProgressResponse(
-        job_id=job_id,
-        status="cancelled",
-        progress=0,
-        message="job cancelled — hit retry anytime to pick back up",
-        sample_fps=opts.sample_fps,
-        image_format=opts.image_format,
-    )).model_copy(
+    cancelled_state = (
+        cur.model_copy()
+        if cur
+        else ExtractionProgressResponse(
+            job_id=job_id,
+            status="cancelled",
+            progress=0,
+            message="job cancelled — hit retry anytime to pick back up",
+            sample_fps=opts.sample_fps,
+            image_format=opts.image_format,
+        )
+    ).model_copy(
         update={
             "status": "cancelled",
             "message": "job cancelled — hit retry anytime to pick back up",
@@ -1120,10 +1149,14 @@ async def retry_extraction_job(
             detail="Uploaded video file is missing from storage.",
         )
 
-    options = payload or job.last_extract_options or ExtractRequest(
-        sample_fps=DEFAULT_SAMPLE_FPS,
-        include_keyframes=True,
-        image_format=DEFAULT_IMAGE_FORMAT,
+    options = (
+        payload
+        or job.last_extract_options
+        or ExtractRequest(
+            sample_fps=DEFAULT_SAMPLE_FPS,
+            include_keyframes=True,
+            image_format=DEFAULT_IMAGE_FORMAT,
+        )
     )
     return _enqueue_job(job_id, job_file, video_path, options, message="retrying queued job…")
 
@@ -1250,9 +1283,7 @@ def _build_edge_notices(
         )
 
     blurry = int(discard_breakdown.get("blurry", 0)) + int(discard_breakdown.get("motion_blur", 0))
-    if (blurry >= 2 and blurry / max(1, total_frames) >= 0.5) or (
-        kept_count == 0 and blurry > 0
-    ):
+    if (blurry >= 2 and blurry / max(1, total_frames) >= 0.5) or (kept_count == 0 and blurry > 0):
         notices.append(
             EdgeNoticeSchema(
                 code="very_shaky",
@@ -1324,29 +1355,17 @@ def _build_frame_metadata(job_id: str, item: dict) -> FrameMetadata:
         size_bytes=int(item["size_bytes"]),
         quality_score=float(item.get("quality_score", 0.0)),
         phash=str(item.get("phash", "")),
-        metrics=(
-            FrameQualityMetricsSchema(**item["metrics"])
-            if item.get("metrics") is not None
-            else None
-        ),
+        metrics=(FrameQualityMetricsSchema(**item["metrics"]) if item.get("metrics") is not None else None),
         kept=bool(item.get("kept", True)),
         discard_reason=item.get("discard_reason"),
         cluster_id=item.get("cluster_id"),
         duplicate_of=item.get("duplicate_of"),
         face_analysis=(
-            FaceAnalysisSchema(**item["face_analysis"])
-            if item.get("face_analysis") is not None
-            else None
+            FaceAnalysisSchema(**item["face_analysis"]) if item.get("face_analysis") is not None else None
         ),
-        body_pose=(
-            BodyPoseSchema(**item["body_pose"])
-            if item.get("body_pose") is not None
-            else None
-        ),
+        body_pose=(BodyPoseSchema(**item["body_pose"]) if item.get("body_pose") is not None else None),
         pose_tags=(
-            PoseClassificationSchema(**item["pose_tags"])
-            if item.get("pose_tags") is not None
-            else None
+            PoseClassificationSchema(**item["pose_tags"]) if item.get("pose_tags") is not None else None
         ),
         hand_gestures=(
             HandGestureAnalysisSchema(**item["hand_gestures"])
@@ -1359,14 +1378,10 @@ def _build_frame_metadata(job_id: str, item: dict) -> FrameMetadata:
             else None
         ),
         gym_fit_poses=(
-            GymFitAnalysisSchema(**item["gym_fit_poses"])
-            if item.get("gym_fit_poses") is not None
-            else None
+            GymFitAnalysisSchema(**item["gym_fit_poses"]) if item.get("gym_fit_poses") is not None else None
         ),
         pose_library=(
-            PoseLibraryResultSchema(**item["pose_library"])
-            if item.get("pose_library") is not None
-            else None
+            PoseLibraryResultSchema(**item["pose_library"]) if item.get("pose_library") is not None else None
         ),
         fire_score_data=(
             FireScoreResultSchema(**item["fire_score_data"])
@@ -1393,9 +1408,7 @@ def _build_job_frames_response(job_id: str, manifest: dict) -> JobFramesResponse
     frames = [_build_frame_metadata(job_id, item) for item in manifest.get("frames", [])]
 
     kept_count = int(quality_summary.get("kept_count", sum(1 for f in frames if f.kept)))
-    discarded_count = int(
-        quality_summary.get("discarded_count", len(frames) - kept_count)
-    )
+    discarded_count = int(quality_summary.get("discarded_count", len(frames) - kept_count))
     fire_weights_raw = fire_summary.get("fire_weights")
 
     orientation = meta.get("orientation")
@@ -1427,17 +1440,19 @@ def _build_job_frames_response(job_id: str, manifest: dict) -> JobFramesResponse
         peak_fire_score=float(
             fire_summary.get(
                 "peak_fire_score",
-                max(
-                    (
-                        float(f.fire_score_data.fire_score)
-                        if f.fire_score_data is not None
-                        else float(f.quality_score)
+                (
+                    max(
+                        (
+                            float(f.fire_score_data.fire_score)
+                            if f.fire_score_data is not None
+                            else float(f.quality_score)
+                        )
+                        for f in frames
+                        if f.kept
                     )
-                    for f in frames
-                    if f.kept
-                )
-                if any(f.kept for f in frames)
-                else 0.0,
+                    if any(f.kept for f in frames)
+                    else 0.0
+                ),
             )
         ),
         banger_count=int(
@@ -1459,9 +1474,7 @@ def _build_job_frames_response(job_id: str, manifest: dict) -> JobFramesResponse
         duration_seconds=float(meta["duration_seconds"]) if "duration_seconds" in meta else None,
         was_trimmed=bool(manifest.get("was_trimmed", False)),
         trimmed_to_seconds=(
-            float(manifest["trimmed_to_seconds"])
-            if manifest.get("trimmed_to_seconds") is not None
-            else None
+            float(manifest["trimmed_to_seconds"]) if manifest.get("trimmed_to_seconds") is not None else None
         ),
         multi_person_frames=int(face_summary.get("multi_person_frames", 0)),
         edge_notices=notices,
@@ -1594,57 +1607,6 @@ async def rescore_job_frames(
     manifest_file.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     return _build_job_frames_response(job_id, manifest)
-
-
-@router.get("/trending-vibes", response_model=list[str])
-async def list_trending_vibes() -> list[str]:
-    """Return curated trending vibe suggestion chips."""
-    return TRENDING_VIBES
-
-
-@router.post("/jobs/{job_id}/vibe-search", response_model=VibeSearchResponse)
-async def search_job_by_vibe(
-    job_id: str,
-    payload: VibeSearchRequest,
-) -> VibeSearchResponse:
-    """Rank kept frames against a plain-language vibe using CLIP + translated filter weights."""
-    _load_job_or_404(job_id)
-    job_dir = FRAMES_DIR / job_id
-    manifest_file = job_dir / "manifest.json"
-    if not manifest_file.is_file():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Extracted frames are not available for this job yet.",
-        )
-
-    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-    kept_frames = [item for item in manifest.get("frames", []) if item.get("kept", True)]
-
-    result = rank_frames_by_vibe(
-        vibe=payload.vibe,
-        kept_manifest_frames=kept_frames,
-        embeddings_cache_path=job_dir / "clip_embeddings.npz",
-        top_k=payload.top_k,
-        use_llm=payload.use_llm,
-    )
-
-    return VibeSearchResponse(
-        job_id=job_id,
-        vibe=result.vibe,
-        translation=VibeTranslationSchema(**result.translation.to_dict()),
-        ranked_frames=[
-            VibeRankedFrameSchema(
-                frame_id=rf.frame_id,
-                rank=rf.rank,
-                vibe_score=rf.vibe_score,
-                clip_similarity_score=rf.clip_similarity_score,
-                weighted_filter_score=rf.weighted_filter_score,
-                tag_alignment_score=rf.tag_alignment_score,
-                matched_vibe_tags=rf.matched_vibe_tags,
-            )
-            for rf in result.ranked_frames
-        ],
-    )
 
 
 @router.get("/pose-library", response_model=list[PoseLibraryCatalogItemSchema])

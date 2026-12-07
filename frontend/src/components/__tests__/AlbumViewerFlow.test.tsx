@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { AlbumViewScreen } from "../AlbumViewScreen";
 import type { AlbumResponse } from "../../api/client";
 
@@ -102,13 +108,17 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
         onChangeVibe={vi.fn()}
         onNewVideo={vi.fn()}
         onNotifyToast={onNotifyToast}
-      />
+      />,
     );
 
-    const firstCard = screen.getByRole("button", { name: "View photo 1 full size" });
+    const firstCard = screen.getByRole("button", {
+      name: "View photo 1 full size",
+    });
     fireEvent.click(firstCard);
 
-    const dialog = await screen.findByRole("dialog", { name: "Fullscreen photo viewer" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Fullscreen photo viewer",
+    });
     expect(dialog.parentElement).toBe(document.body);
     expect(dialog.className).toContain("fs-portal-root");
     await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
@@ -118,7 +128,9 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
     expect(screen.getByText("2 / 3")).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Fullscreen photo viewer" })).toBeNull();
+    expect(
+      screen.queryByRole("dialog", { name: "Fullscreen photo viewer" }),
+    ).toBeNull();
     expect(document.body.style.overflow).toBe("");
   });
 
@@ -129,18 +141,26 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
         framesResult={null}
         onChangeVibe={vi.fn()}
         onNewVideo={vi.fn()}
-      />
+      />,
     );
 
     const heartButtons = screen.getAllByRole("button", { name: "Heart photo" });
     fireEvent.click(heartButtons[0]);
-    expect(screen.queryByRole("dialog", { name: "Fullscreen photo viewer" })).toBeNull();
+    expect(
+      screen.queryByRole("dialog", { name: "Fullscreen photo viewer" }),
+    ).toBeNull();
 
-    const downloadLinks = screen.getAllByRole("link", { name: "Download original photo" });
+    const downloadLinks = screen.getAllByRole("link", {
+      name: "Download original photo",
+    });
     fireEvent.click(downloadLinks[0]);
-    expect(screen.queryByRole("dialog", { name: "Fullscreen photo viewer" })).toBeNull();
+    expect(
+      screen.queryByRole("dialog", { name: "Fullscreen photo viewer" }),
+    ).toBeNull();
 
-    const lastCard = screen.getByRole("button", { name: "View photo 3 full size" });
+    const lastCard = screen.getByRole("button", {
+      name: "View photo 3 full size",
+    });
     fireEvent.keyDown(lastCard, { key: "Enter" });
     expect(await screen.findByText("3 / 3")).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
@@ -148,10 +168,14 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
     const card = screen.getByRole("button", { name: "View photo 1 full size" });
     for (let i = 0; i < 20; i += 1) {
       fireEvent.click(card);
-      expect(await screen.findByRole("dialog", { name: "Fullscreen photo viewer" })).toBeTruthy();
+      expect(
+        await screen.findByRole("dialog", { name: "Fullscreen photo viewer" }),
+      ).toBeTruthy();
       expect(document.body.style.overflow).toBe("hidden");
       fireEvent.keyDown(window, { key: "Escape" });
-      expect(screen.queryByRole("dialog", { name: "Fullscreen photo viewer" })).toBeNull();
+      expect(
+        screen.queryByRole("dialog", { name: "Fullscreen photo viewer" }),
+      ).toBeNull();
       expect(document.body.style.overflow).toBe("");
     }
   });
@@ -163,14 +187,18 @@ describe("AlbumViewScreen + FullscreenViewer portal flow", () => {
         framesResult={null}
         onChangeVibe={vi.fn()}
         onNewVideo={vi.fn()}
-      />
+      />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "View photo 1 full size" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "View photo 1 full size" }),
+    );
     const fullImg = await screen.findByAltText("Photo 1 of 3");
     fireEvent.error(fullImg);
 
-    expect(screen.getByRole("button", { name: "tap to retry full-res" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "tap to retry full-res" }),
+    ).toBeTruthy();
     expect(screen.getByAltText("Photo 1 of 3")).toBeTruthy();
   });
 });

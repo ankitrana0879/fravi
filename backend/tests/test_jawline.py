@@ -55,7 +55,30 @@ def _render_jaw_scene(
 ) -> np.ndarray:
     """Render a synthetic face polygon over a neck background to test contour & shadow separation."""
     img = np.full((height, width, 3), neck_val, dtype=np.uint8)
-    poly_indices = [234, 93, 132, 58, 172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 454, 10]
+    poly_indices = [
+        234,
+        93,
+        132,
+        58,
+        172,
+        136,
+        150,
+        149,
+        176,
+        148,
+        152,
+        377,
+        400,
+        378,
+        379,
+        365,
+        397,
+        288,
+        361,
+        323,
+        454,
+        10,
+    ]
     pts = np.array(
         [[int(round(lms[i][0] * width)), int(round(lms[i][1] * height))] for i in poly_indices],
         dtype=np.int32,
@@ -71,15 +94,11 @@ def test_jawline_boosts_favorable_angle_and_shadow_definition() -> None:
 
     # Case A: Well-lit jaw (165) over clean under-jaw neck shadow (115), 3/4 + slight chin-down
     well_lit_img = _render_jaw_scene(lms, face_val=165, neck_val=115, blur_ksize=3)
-    best_angle = score_frame_jawline(
-        well_lit_img, lms, yaw=24.0, pitch=-8.0, roll=0.0, face_visibility=1.0
-    )
+    best_angle = score_frame_jawline(well_lit_img, lms, yaw=24.0, pitch=-8.0, roll=0.0, face_visibility=1.0)
 
     # Case B: Flat, low-contrast neck/jaw (135 vs 132), chin-up angle (+20 deg)
     flat_img = _render_jaw_scene(lms, face_val=135, neck_val=132, blur_ksize=15)
-    flat_angle = score_frame_jawline(
-        flat_img, lms, yaw=0.0, pitch=20.0, roll=0.0, face_visibility=1.0
-    )
+    flat_angle = score_frame_jawline(flat_img, lms, yaw=0.0, pitch=20.0, roll=0.0, face_visibility=1.0)
 
     assert 0.0 <= best_angle.jawline_score <= 100.0
     assert 0.0 <= flat_angle.jawline_score <= 100.0

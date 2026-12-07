@@ -42,7 +42,14 @@ def test_all_requested_expression_tags_and_appeal_ranking() -> None:
 
     # 1. Smiling
     smiling = analyze_face_expression(
-        lms, 0.90, 0.90, 0.90, yaw=2.0, pitch=0.0, roll=0.0, face_visibility=1.0,
+        lms,
+        0.90,
+        0.90,
+        0.90,
+        yaw=2.0,
+        pitch=0.0,
+        roll=0.0,
+        face_visibility=1.0,
         blendshapes={"mouthSmileLeft": 0.78, "mouthSmileRight": 0.75, "jawOpen": 0.06},
     )
     assert TAG_SMILING in smiling.tags
@@ -50,7 +57,14 @@ def test_all_requested_expression_tags_and_appeal_ranking() -> None:
 
     # 2. Soft smile
     soft_smile = analyze_face_expression(
-        lms, 0.88, 0.88, 0.88, yaw=3.0, pitch=0.0, roll=1.0, face_visibility=1.0,
+        lms,
+        0.88,
+        0.88,
+        0.88,
+        yaw=3.0,
+        pitch=0.0,
+        roll=1.0,
+        face_visibility=1.0,
         blendshapes={"mouthSmileLeft": 0.42, "mouthSmileRight": 0.40, "jawOpen": 0.04},
     )
     assert TAG_SOFT_SMILE in soft_smile.tags
@@ -58,14 +72,28 @@ def test_all_requested_expression_tags_and_appeal_ranking() -> None:
 
     # 3. Smirk
     smirk = analyze_face_expression(
-        lms, 0.85, 0.85, 0.85, yaw=5.0, pitch=0.0, roll=2.0, face_visibility=1.0,
+        lms,
+        0.85,
+        0.85,
+        0.85,
+        yaw=5.0,
+        pitch=0.0,
+        roll=2.0,
+        face_visibility=1.0,
         blendshapes={"mouthSmileLeft": 0.68, "mouthSmileRight": 0.10, "jawOpen": 0.03},
     )
     assert TAG_SMIRK in smirk.tags
 
     # 4. Laughing
     laughing = analyze_face_expression(
-        lms, 0.82, 0.82, 0.82, yaw=6.0, pitch=-3.0, roll=3.0, face_visibility=1.0,
+        lms,
+        0.82,
+        0.82,
+        0.82,
+        yaw=6.0,
+        pitch=-3.0,
+        roll=3.0,
+        face_visibility=1.0,
         blendshapes={"mouthSmileLeft": 0.88, "mouthSmileRight": 0.86, "jawOpen": 0.58},
     )
     assert TAG_LAUGHING in laughing.tags
@@ -76,7 +104,14 @@ def test_all_requested_expression_tags_and_appeal_ranking() -> None:
     model_lms[13] = [0.50, 0.614, 0.0]
     model_lms[14] = [0.50, 0.626, 0.0]
     model_face = analyze_face_expression(
-        model_lms, 0.90, 0.90, 0.90, yaw=4.0, pitch=0.0, roll=1.5, face_visibility=1.0,
+        model_lms,
+        0.90,
+        0.90,
+        0.90,
+        yaw=4.0,
+        pitch=0.0,
+        roll=1.5,
+        face_visibility=1.0,
         blendshapes={"mouthSmileLeft": 0.05, "mouthSmileRight": 0.05, "jawOpen": 0.14},
     )
     assert TAG_MODEL_FACE in model_face.tags
@@ -85,7 +120,14 @@ def test_all_requested_expression_tags_and_appeal_ranking() -> None:
 
     # 6. Serious / intense
     intense = analyze_face_expression(
-        lms, 0.84, 0.84, 0.84, yaw=2.0, pitch=-4.0, roll=1.0, face_visibility=1.0,
+        lms,
+        0.84,
+        0.84,
+        0.84,
+        yaw=2.0,
+        pitch=-4.0,
+        roll=1.0,
+        face_visibility=1.0,
         blendshapes={
             "mouthSmileLeft": 0.02,
             "mouthSmileRight": 0.02,
@@ -98,21 +140,42 @@ def test_all_requested_expression_tags_and_appeal_ranking() -> None:
 
     # 7. Eyebrow raised
     raised = analyze_face_expression(
-        lms, 0.92, 0.92, 0.92, yaw=0.0, pitch=0.0, roll=0.0, face_visibility=1.0,
+        lms,
+        0.92,
+        0.92,
+        0.92,
+        yaw=0.0,
+        pitch=0.0,
+        roll=0.0,
+        face_visibility=1.0,
         blendshapes={"browInnerUp": 0.72, "browOuterUpLeft": 0.68, "browOuterUpRight": 0.66},
     )
     assert TAG_EYEBROW_RAISED in raised.tags
 
     # 8. Candid / off-guard
     candid = analyze_face_expression(
-        lms, 0.86, 0.86, 0.86, yaw=24.0, pitch=4.0, roll=2.0, face_visibility=0.95,
+        lms,
+        0.86,
+        0.86,
+        0.86,
+        yaw=24.0,
+        pitch=4.0,
+        roll=2.0,
+        face_visibility=0.95,
         blendshapes={"mouthSmileLeft": 0.52, "mouthSmileRight": 0.48, "jawOpen": 0.10},
     )
     assert TAG_CANDID_OFF_GUARD in candid.tags
 
     # 9. Eyes closed / blink must be penalized and ranked low
     blink = analyze_face_expression(
-        lms, 0.12, 0.10, 0.14, yaw=0.0, pitch=0.0, roll=0.0, face_visibility=1.0,
+        lms,
+        0.12,
+        0.10,
+        0.14,
+        yaw=0.0,
+        pitch=0.0,
+        roll=0.0,
+        face_visibility=1.0,
         blendshapes={"mouthSmileLeft": 0.60, "mouthSmileRight": 0.60, "jawOpen": 0.05},
     )
     assert TAG_EYES_CLOSED_BLINK in blink.tags
@@ -121,7 +184,14 @@ def test_all_requested_expression_tags_and_appeal_ranking() -> None:
 
     # 10. Awkward mid-speech must be penalized and ranked low
     mid_speech = analyze_face_expression(
-        lms, 0.85, 0.85, 0.85, yaw=2.0, pitch=0.0, roll=0.0, face_visibility=1.0,
+        lms,
+        0.85,
+        0.85,
+        0.85,
+        yaw=2.0,
+        pitch=0.0,
+        roll=0.0,
+        face_visibility=1.0,
         blendshapes={
             "mouthSmileLeft": 0.05,
             "mouthSmileRight": 0.04,

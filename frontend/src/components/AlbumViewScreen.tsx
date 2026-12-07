@@ -1,5 +1,12 @@
 import { Suspense, lazy, useRef, useState } from "react";
-import { Bug, Download, GitCompareArrows, Heart, Loader2, Trash2 } from "lucide-react";
+import {
+  Bug,
+  Download,
+  GitCompareArrows,
+  Heart,
+  Loader2,
+  Trash2,
+} from "lucide-react";
 import {
   getAlbumZipUrl,
   getOriginalFrameDownloadUrl,
@@ -13,7 +20,7 @@ import { JudgeStatsPanel } from "./JudgeStatsPanel";
 import { getVibeCopy, SECTION_LABELS_BY_KEY } from "../vibeConfig";
 
 const FullscreenViewer = lazy(() =>
-  import("./FullscreenViewer").then((m) => ({ default: m.FullscreenViewer }))
+  import("./FullscreenViewer").then((m) => ({ default: m.FullscreenViewer })),
 );
 
 type DebugFilter = "all" | "kept" | "discarded";
@@ -74,7 +81,7 @@ export function AlbumViewScreen({
   const cardImgRefs = useRef<Map<string, HTMLImageElement>>(new Map());
 
   const framesById = new Map<string, FrameMetadata>(
-    (framesResult?.frames ?? []).map((f) => [f.frame_id, f])
+    (framesResult?.frames ?? []).map((f) => [f.frame_id, f]),
   );
 
   const markLoaded = (frameId: string) => {
@@ -93,7 +100,10 @@ export function AlbumViewScreen({
       if (adding) {
         next.add(frameId);
         setBurstingHeartId(frameId);
-        window.setTimeout(() => setBurstingHeartId((cur) => (cur === frameId ? null : cur)), 450);
+        window.setTimeout(
+          () => setBurstingHeartId((cur) => (cur === frameId ? null : cur)),
+          450,
+        );
         onNotifyToast?.("saved to hearts ❤️");
       } else {
         next.delete(frameId);
@@ -118,13 +128,13 @@ export function AlbumViewScreen({
     .slice(0, 3);
   const activeSectionObj =
     activeSection !== "all" && activeSection !== "favorites"
-      ? visibleSections.find((s) => s.key === activeSection) ?? null
+      ? (visibleSections.find((s) => s.key === activeSection) ?? null)
       : null;
 
   const displayedFrames: AlbumRankedFrame[] =
     activeSection === "favorites"
       ? albumResult.ranked_frames.filter((rf) => favoriteIds.has(rf.frame_id))
-      : activeSectionObj?.frames ?? albumResult.ranked_frames;
+      : (activeSectionObj?.frames ?? albumResult.ranked_frames);
 
   const comparedFrames = compareIds
     .map((id) => albumResult.ranked_frames.find((rf) => rf.frame_id === id))
@@ -154,7 +164,9 @@ export function AlbumViewScreen({
           if (value) {
             chunks.push(value);
             received += value.length;
-            setZipProgress(Math.min(98, Math.round((received / contentLength) * 100)));
+            setZipProgress(
+              Math.min(98, Math.round((received / contentLength) * 100)),
+            );
           }
         }
         const totalBytes = chunks.reduce((sum, c) => sum + c.byteLength, 0);
@@ -213,9 +225,16 @@ export function AlbumViewScreen({
 
   if (albumResult.ranked_frames.length === 0) {
     return (
-      <section className="premium-card empty-album-card screen-enter" role="alert">
-        <h1 className="screen-title">we couldn&apos;t get photos from this clip</h1>
-        <p className="screen-subtitle">Try picking another video from your device.</p>
+      <section
+        className="premium-card empty-album-card screen-enter"
+        role="alert"
+      >
+        <h1 className="screen-title">
+          we couldn&apos;t get photos from this clip
+        </h1>
+        <p className="screen-subtitle">
+          Try picking another video from your device.
+        </p>
         <button type="button" className="btn-primary" onClick={onNewVideo}>
           try another video
         </button>
@@ -232,7 +251,10 @@ export function AlbumViewScreen({
         </h1>
 
         {albumResult.parsed_rules && albumResult.parsed_rules.length > 0 && (
-          <div className="parsed-rules-bar" aria-label="What we got from ur text">
+          <div
+            className="parsed-rules-bar"
+            aria-label="What we got from ur text"
+          >
             <span className="mono-caption">what we got from ur text:</span>
             {albumResult.parsed_rules.map((rule) => (
               <span key={rule.rule_id} className="parsed-rule-chip">
@@ -281,7 +303,11 @@ export function AlbumViewScreen({
             {downloadingZip ? `zipping ${zipProgress}%` : "download all"}
           </button>
 
-          <button type="button" className="btn-secondary" onClick={onChangeVibe}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={onChangeVibe}
+          >
             pick another vibe
           </button>
 
@@ -296,7 +322,11 @@ export function AlbumViewScreen({
                 className={`btn-secondary ${compareMode ? "btn-glass--active" : ""}`}
                 onClick={() => {
                   setCompareMode((p) => {
-                    if (!p && compareIds.length === 0 && albumResult.ranked_frames.length >= 2) {
+                    if (
+                      !p &&
+                      compareIds.length === 0 &&
+                      albumResult.ranked_frames.length >= 2
+                    ) {
                       setCompareIds([
                         albumResult.ranked_frames[0].frame_id,
                         albumResult.ranked_frames[1].frame_id,
@@ -327,7 +357,11 @@ export function AlbumViewScreen({
 
       {/* At most 3 auto-grouped sections */}
       {(visibleSections.length > 1 || favList.length > 0) && (
-        <nav className="album-sections-bar" role="tablist" aria-label="Photo groups">
+        <nav
+          className="album-sections-bar"
+          role="tablist"
+          aria-label="Photo groups"
+        >
           <button
             type="button"
             role="tab"
@@ -340,7 +374,9 @@ export function AlbumViewScreen({
 
           {visibleSections.map((sec) => {
             const tabLabel =
-              SECTION_LABELS_BY_KEY[sec.key] || sec.title || vibeCopy.sectionTabLabel;
+              SECTION_LABELS_BY_KEY[sec.key] ||
+              sec.title ||
+              vibeCopy.sectionTabLabel;
             if (!tabLabel) return null;
             return (
               <button
@@ -372,19 +408,34 @@ export function AlbumViewScreen({
 
       {/* Advanced Compare Panel */}
       {isAdvanced && compareMode && comparedFrames.length > 0 && (
-        <section className="premium-card compare-panel" aria-label="Compare two photos">
+        <section
+          className="premium-card compare-panel"
+          aria-label="Compare two photos"
+        >
           <div className="dock-row" style={{ justifyContent: "space-between" }}>
             <strong>compare mode</strong>
-            <button type="button" className="btn-secondary" onClick={() => setCompareMode(false)}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setCompareMode(false)}
+            >
               close
             </button>
           </div>
           <div className="compare-grid">
             {comparedFrames.map((rf) => (
-              <article key={`cmp-${rf.frame_id}`} className="clean-subcard compare-slot">
-                <div className="dock-row" style={{ justifyContent: "space-between" }}>
+              <article
+                key={`cmp-${rf.frame_id}`}
+                className="clean-subcard compare-slot"
+              >
+                <div
+                  className="dock-row"
+                  style={{ justifyContent: "space-between" }}
+                >
                   <span className="mini-tag">#{rf.rank}</span>
-                  <span className="mini-tag">quality {Math.round(rf.overall_fire_score)}</span>
+                  <span className="mini-tag">
+                    quality {Math.round(rf.overall_fire_score)}
+                  </span>
                 </div>
                 <img src={rf.url} alt={`Compare #${rf.rank}`} />
               </article>
@@ -418,7 +469,9 @@ export function AlbumViewScreen({
               }}
               aria-label={`View photo ${idx + 1} full size`}
             >
-              {!isLoaded && <div className="thumb-shimmer" aria-hidden="true" />}
+              {!isLoaded && (
+                <div className="thumb-shimmer" aria-hidden="true" />
+              )}
               <img
                 ref={(node) => {
                   if (node) cardImgRefs.current.set(rf.frame_id, node);
@@ -438,7 +491,9 @@ export function AlbumViewScreen({
                 className={`masonry-thumb-img ${isLoaded ? "masonry-thumb-img--loaded" : ""}`}
               />
               {showTopBadge && (
-                <span className="top-pick-badge top-pick-badge--sparkle">top pick</span>
+                <span className="top-pick-badge top-pick-badge--sparkle">
+                  top pick
+                </span>
               )}
 
               {/* Slide-up / Bottom Overlay Action Strip */}
@@ -495,7 +550,9 @@ export function AlbumViewScreen({
       </div>
 
       {displayedFrames.length > visibleLimit && (
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 8 }}>
+        <div
+          style={{ display: "flex", justifyContent: "center", marginTop: 8 }}
+        >
           <button
             type="button"
             className="btn-secondary"
@@ -529,12 +586,16 @@ export function AlbumViewScreen({
               onClick={() => setShowDebug((p) => !p)}
             >
               <Bug size={16} />
-              {showDebug ? "hide debug frames" : "debug frames"} ({framesResult.kept_frames} kept /{" "}
-              {framesResult.discarded_frames} skipped)
+              {showDebug ? "hide debug frames" : "debug frames"} (
+              {framesResult.kept_frames} kept / {framesResult.discarded_frames}{" "}
+              skipped)
             </button>
 
             {showDebug && (
-              <div className="premium-card filter-panel-card" style={{ marginTop: 12 }}>
+              <div
+                className="premium-card filter-panel-card"
+                style={{ marginTop: 12 }}
+              >
                 <div className="dock-row">
                   {(["all", "kept", "discarded"] as const).map((tab) => (
                     <button
@@ -551,9 +612,17 @@ export function AlbumViewScreen({
                   {debugFrames.slice(0, 12).map((frame) => (
                     <div key={frame.frame_id} className="frame-card">
                       <div className="frame-img-wrap">
-                        <img src={frame.thumbnail_url || frame.url} alt={frame.filename} loading="lazy" />
-                        <span className="frame-rank-sticker">{frame.kept ? "KEPT" : "SKIP"}</span>
-                        <span className="frame-score-sticker">{Math.round(frame.quality_score)}</span>
+                        <img
+                          src={frame.thumbnail_url || frame.url}
+                          alt={frame.filename}
+                          loading="lazy"
+                        />
+                        <span className="frame-rank-sticker">
+                          {frame.kept ? "KEPT" : "SKIP"}
+                        </span>
+                        <span className="frame-score-sticker">
+                          {Math.round(frame.quality_score)}
+                        </span>
                       </div>
                       <div className="frame-card-body">
                         <div className="frame-card-meta">

@@ -105,7 +105,8 @@ export const SIMPLE_VIBE_OPTIONS: SimpleVibeOption[] = [
     resultHeadline: "ur sharpest jawline angles",
     sectionKey: "jawline_hits",
     sectionTabLabel: "Jawline",
-    emptyStateMessage: "showing ur sharpest side-profile & three-quarter jaw angles.",
+    emptyStateMessage:
+      "showing ur sharpest side-profile & three-quarter jaw angles.",
     poses: ["side_profile", "three_quarter"],
     expressions: [],
     jawlineEnabled: true,

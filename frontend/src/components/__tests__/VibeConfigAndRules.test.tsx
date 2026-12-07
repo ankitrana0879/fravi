@@ -68,7 +68,8 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
           },
           {
             key: vibe.sectionKey === "top_picks" ? "vibe_match" : "top_picks",
-            title: vibe.sectionKey === "top_picks" ? "Matches ur vibe" : "Top picks",
+            title:
+              vibe.sectionKey === "top_picks" ? "Matches ur vibe" : "Top picks",
             emoji: "✨",
             subtitle: "Secondary section",
             frame_count: 8,
@@ -93,7 +94,7 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
           selectedVibeId={vibe.id}
           onChangeVibe={vi.fn()}
           onNewVideo={vi.fn()}
-        />
+        />,
       );
 
       expect(vibe.cardTitle.length).toBeGreaterThan(0);
@@ -106,11 +107,17 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
 
       // Non-empty section tab present, empty section hidden
       const tabs = screen.getAllByRole("tab");
-      expect(tabs.some((t) => t.textContent && t.textContent.trim().length > 0)).toBe(true);
-      expect(screen.queryByRole("tab", { name: "Should be hidden" })).toBeNull();
+      expect(
+        tabs.some((t) => t.textContent && t.textContent.trim().length > 0),
+      ).toBe(true);
+      expect(
+        screen.queryByRole("tab", { name: "Should be hidden" }),
+      ).toBeNull();
 
       // At least 8 photo cards rendered
-      const cards = screen.getAllByRole("button", { name: /View photo \d+ full size/ });
+      const cards = screen.getAllByRole("button", {
+        name: /View photo \d+ full size/,
+      });
       expect(cards.length).toBeGreaterThanOrEqual(8);
 
       cleanup();
@@ -142,7 +149,11 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
       fallback_tier: 1,
       fallback_message: null,
       parsed_rules: [
-        { rule_id: "eyes_open", label: "eyes open", source_phrase: "eyes open" },
+        {
+          rule_id: "eyes_open",
+          label: "eyes open",
+          source_phrase: "eyes open",
+        },
         { rule_id: "smiling", label: "smiling", source_phrase: "smiling" },
       ],
       sections: [],
@@ -157,14 +168,16 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
         onChangeVibe={vi.fn()}
         onNewVideo={vi.fn()}
         onRemoveParsedRule={onRemoveParsedRule}
-      />
+      />,
     );
 
     expect(screen.getByText("what we got from ur text:")).toBeTruthy();
     expect(screen.getByText("eyes open ✓")).toBeTruthy();
     expect(screen.getByText("smiling ✓")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove eyes open rule" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove eyes open rule" }),
+    );
     expect(onRemoveParsedRule).toHaveBeenCalledWith("eyes_open");
   });
 
@@ -189,16 +202,20 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
         onSkip={vi.fn()}
         onTryAnotherVideo={vi.fn()}
         onOpenMoreOptions={vi.fn()}
-      />
+      />,
     );
 
-    const input = screen.getByRole("textbox", { name: "Describe what you want" }) as HTMLInputElement;
+    const input = screen.getByRole("textbox", {
+      name: "Describe what you want",
+    }) as HTMLInputElement;
     expect(input.value).toBe("eyes open");
 
     // Cards are dimmed and none are highlighted active when custom text is active
     const radiogroup = screen.getByRole("radiogroup", { name: "Vibe options" });
     expect(radiogroup.className).toContain("launcher-rows--dimmed");
-    expect(screen.getByText("using ur typed text · ↵ show photos")).toBeTruthy();
+    expect(
+      screen.getByText("using ur typed text · ↵ show photos"),
+    ).toBeTruthy();
 
     // Error banner has a retry button
     fireEvent.click(screen.getByRole("button", { name: "retry" }));
@@ -232,7 +249,13 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
       regenerated_from_album_id: null,
       fallback_tier: 1,
       fallback_message: null,
-      parsed_rules: [{ rule_id: "eyes_open", label: "eyes open", source_phrase: "eyes open" }],
+      parsed_rules: [
+        {
+          rule_id: "eyes_open",
+          label: "eyes open",
+          source_phrase: "eyes open",
+        },
+      ],
       sections: [],
       ranked_frames: frames,
     };
@@ -241,12 +264,28 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
       if (url.includes("/demo/load")) {
         return new Response(
           JSON.stringify({
-            upload: { job_id: "job_demo", filename: "demo.mp4", size_bytes: 1000, content_type: "video/mp4" },
-            progress: { job_id: "job_demo", status: "completed", progress: 100, stage: "done" },
-            frames: { job_id: "job_demo", total_frames: 8, kept_frames: 8, discarded_frames: 0, frames: [] },
+            upload: {
+              job_id: "job_demo",
+              filename: "demo.mp4",
+              size_bytes: 1000,
+              content_type: "video/mp4",
+            },
+            progress: {
+              job_id: "job_demo",
+              status: "completed",
+              progress: 100,
+              stage: "done",
+            },
+            frames: {
+              job_id: "job_demo",
+              total_frames: 8,
+              kept_frames: 8,
+              discarded_frames: 0,
+              frames: [],
+            },
             album: sampleAlbum,
           }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
       if (url.includes("/albums")) {
@@ -275,7 +314,9 @@ describe("BUG 2 & BUG 1 UI: Vibe config copy & parsed rule chips", () => {
       fireEvent.click(screen.getByRole("button", { name: "show my photos" }));
       await screen.findByText("what we got from ur text:");
 
-      const albumCall = fetchSpy.mock.calls.find(([u]) => String(u).endsWith("/api/albums"));
+      const albumCall = fetchSpy.mock.calls.find(([u]) =>
+        String(u).endsWith("/api/albums"),
+      );
       expect(albumCall).toBeTruthy();
       const body = JSON.parse(String(albumCall?.[1]?.body || "{}"));
       expect(body.custom_text).toBe("eyes open and smiling");

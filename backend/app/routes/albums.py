@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import io
 import json
+import os
+import tempfile
 import zipfile
 from pathlib import Path
 
 from fastapi import APIRouter, Body, HTTPException, Query, status
-from fastapi.responses import Response
+from fastapi.responses import StreamingResponse
 
 from app.config import ALBUMS_DIR, FRAMES_DIR, JOBS_DIR, ensure_storage_dirs
 from app.schemas import AlbumCreateRequest, AlbumRegenerateRequest, AlbumResponse
@@ -66,7 +67,9 @@ def _run_and_persist_album(job_id: str, spec: AlbumQuerySpec, use_llm: bool) -> 
     )
 
     album_file = ALBUMS_DIR / f"{result.album_id}.json"
-    album_file.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+    album_tmp = album_file.with_suffix(".json.tmp")
+    album_tmp.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+    os.replace(album_tmp, album_file)
     return AlbumResponse(**result.to_dict())
 
 
@@ -165,30 +168,24 @@ async def download_album_zip(
         default=None,
         description="Optional comma-separated subset of frame IDs (e.g. favorites).",
     ),
-) -> Response:
-    """Bundle curated album frames at original native quality into a downloadable ZIP."""
+) -> StreamingResponse:
+    """Bundle curated album frames at original native quality into a streamed downloadable ZIP."""
     album = _load_album_dict(album_id)
     job_id = album["job_id"]
     job_dir = FRAMES_DIR / job_id
 
-    allowed_ids = (
-        {fid.strip() for fid in frame_ids.split(",") if fid.strip()}
-        if frame_ids
-        else None
-    )
+    allowed_ids = {fid.strip() for fid in frame_ids.split(",") if fid.strip()} if frame_ids else None
 
     ranked_frames = album.get("ranked_frames", [])
-    selected_frames = [
-        rf for rf in ranked_frames if allowed_ids is None or rf.get("frame_id") in allowed_ids
-    ]
+    selected_frames = [rf for rf in ranked_frames if allowed_ids is None or rf.get("frame_id") in allowed_ids]
     if not selected_frames:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No matching frames available to zip in this album.",
         )
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_STORED) as zf:
+    spool = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
+    with zipfile.ZipFile(spool, mode="w", compression=zipfile.ZIP_STORED) as zf:
         for rf in selected_frames:
             safe_name = Path(rf["filename"]).name
             file_path = job_dir / safe_name
@@ -197,10 +194,17 @@ async def download_album_zip(
             rank = int(rf.get("rank", 0))
             arcname = f"{rank:02d}_{safe_name}"
             zf.write(file_path, arcname=arcname)
+    spool.seek(0)
 
-    zip_bytes = buf.getvalue()
-    return Response(
-        content=zip_bytes,
+    def _iter_zip_chunks():
+        try:
+            while chunk := spool.read(512 * 1024):
+                yield chunk
+        finally:
+            spool.close()
+
+    return StreamingResponse(
+        _iter_zip_chunks(),
         media_type="application/zip",
         headers={
             "Content-Disposition": f'attachment; filename="fravi-album-{album_id}.zip"',

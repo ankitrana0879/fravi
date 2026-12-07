@@ -212,9 +212,7 @@ def parse_text_rules(
         if rule_id in ignored or rule_id in seen_ids:
             continue
         seen_ids.add(rule_id)
-        matched_rules.append(
-            ParsedTextRule(rule_id=rule_id, label=label, source_phrase=phrase)
-        )
+        matched_rules.append(ParsedTextRule(rule_id=rule_id, label=label, source_phrase=phrase))
 
     # Clean leftover conjunctions/punctuation from residual text
     residual = re.sub(r"\b(?:and|with|plus|only|in|the|a|an)\b", " ", working, flags=re.IGNORECASE)
@@ -304,28 +302,20 @@ def evaluate_text_rules(
         elif rid == "smiling":
             passed = main_face is not None and (
                 smile_sig >= 0.38
-                or bool(
-                    expr_tags
-                    & {"smiling", "laughing", "soft smile", "soft_smile", "genuine_smile"}
-                )
+                or bool(expr_tags & {"smiling", "laughing", "soft smile", "soft_smile", "genuine_smile"})
             )
         elif rid == "not_smiling":
             passed = main_face is not None and (
                 smile_sig < 0.38
-                and not (
-                    expr_tags
-                    & {"smiling", "laughing", "soft smile", "soft_smile", "genuine_smile"}
-                )
+                and not (expr_tags & {"smiling", "laughing", "soft smile", "soft_smile", "genuine_smile"})
             )
         elif rid == "looking_at_camera":
             passed = main_face is not None and (
-                (yaw <= 18.0 and pitch <= 18.0)
-                or bool(all_tags & {"looking_at_camera", "facing_camera"})
+                (yaw <= 18.0 and pitch <= 18.0) or bool(all_tags & {"looking_at_camera", "facing_camera"})
             )
         elif rid == "looking_away":
             passed = main_face is not None and (
-                yaw > 16.0
-                or bool(all_tags & {"looking_away", "side_profile", "three_quarter"})
+                yaw > 16.0 or bool(all_tags & {"looking_away", "side_profile", "three_quarter"})
             )
         elif rid == "sharp":
             passed = (not is_blurry) and blur_score >= 42.0
@@ -338,9 +328,7 @@ def evaluate_text_rules(
         elif rid == "group":
             passed = face_count >= 2
         elif rid == "full_body":
-            passed = ("full_body" in all_tags) or bool(
-                (item.get("body_pose") or {}).get("is_full_body")
-            )
+            passed = ("full_body" in all_tags) or bool((item.get("body_pose") or {}).get("is_full_body"))
         elif rid == "close_up":
             passed = main_face is not None and (
                 float(main_face.get("face_size_ratio", 0.0)) >= 0.06
@@ -387,9 +375,7 @@ def evaluate_text_rules(
                 }
             )
         elif rid == "hair":
-            passed = bool(
-                all_tags & {"hand_in_hair", "hair_tuck", "tucking_hair_behind_ear", "hair"}
-            )
+            passed = bool(all_tags & {"hand_in_hair", "hair_tuck", "tucking_hair_behind_ear", "hair"})
         elif rid == "no_sunglasses":
             passed = (
                 main_face is not None

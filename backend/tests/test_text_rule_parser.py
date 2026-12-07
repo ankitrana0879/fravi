@@ -39,25 +39,27 @@ def _make_frame(
         "face_analysis": {
             "has_face": face_count > 0,
             "face_count": face_count,
-            "main_face": {
-                "eye_openness": (left_ear + right_ear) / 2.0,
-                "left_eye_openness": left_ear,
-                "right_eye_openness": right_ear,
-                "eyes_open": eyes_open,
-                "face_size_ratio": 0.14,
-                "head_pose": {"yaw": yaw, "pitch": pitch, "roll": 0.0},
-                "expression": {
-                    "primary_expression": expr_tags[0],
-                    "tags": expr_tags,
-                    "expression_appeal_score": 82.0 if smile >= 0.45 else 58.0,
-                    "is_blink": not eyes_open,
-                    "is_mid_speech": False,
-                    "signals": {"smile": smile},
-                },
-                "jawline": {"jawline_score": 72.0, "angle_note": "clean angle"},
-            }
-            if face_count > 0
-            else None,
+            "main_face": (
+                {
+                    "eye_openness": (left_ear + right_ear) / 2.0,
+                    "left_eye_openness": left_ear,
+                    "right_eye_openness": right_ear,
+                    "eyes_open": eyes_open,
+                    "face_size_ratio": 0.14,
+                    "head_pose": {"yaw": yaw, "pitch": pitch, "roll": 0.0},
+                    "expression": {
+                        "primary_expression": expr_tags[0],
+                        "tags": expr_tags,
+                        "expression_appeal_score": 82.0 if smile >= 0.45 else 58.0,
+                        "is_blink": not eyes_open,
+                        "is_mid_speech": False,
+                        "signals": {"smile": smile},
+                    },
+                    "jawline": {"jawline_score": 72.0, "angle_note": "clean angle"},
+                }
+                if face_count > 0
+                else None
+            ),
         },
         "pose_tags": {"tag_keys": pose_tags, "tags": [{"tag": pose_tags[0], "confidence": 0.9}]},
         "fire_score_data": {
@@ -74,7 +76,9 @@ def test_eyes_open_hard_rule_top_10_all_open() -> None:
         frames.append(_make_frame(i, left_ear=0.78, right_ear=0.80, eyes_open=True, fire_score=70.0 + i))
     # 5 closed-eye frames with HIGHER fire scores (95-99) that must rank BELOW open-eye frames
     for i in range(10, 15):
-        frames.append(_make_frame(i, left_ear=0.14, right_ear=0.18, eyes_open=False, fire_score=95.0 + (i - 10)))
+        frames.append(
+            _make_frame(i, left_ear=0.14, right_ear=0.18, eyes_open=False, fire_score=95.0 + (i - 10))
+        )
 
     res = query_album_frames(
         job_id="job_eyes",
@@ -105,12 +109,17 @@ def test_smiling_looking_at_camera_not_blurry_and_compound_rules() -> None:
         # Fails looking at camera
         _make_frame(9, eyes_open=True, smile=0.85, yaw=35.0, blur_score=90.0, fire_score=98.0),
         # Fails sharp / not blurry
-        _make_frame(10, eyes_open=True, smile=0.85, yaw=2.0, blur_score=18.0, is_blurry=True, fire_score=99.0),
+        _make_frame(
+            10, eyes_open=True, smile=0.85, yaw=2.0, blur_score=18.0, is_blurry=True, fire_score=99.0
+        ),
     ]
 
     for query, expected_ids in [
         ("smiling", {"f_00", "f_01", "f_02", "f_03", "f_04", "f_05", "f_06", "f_07", "f_09", "f_10"}),
-        ("looking at camera", {"f_00", "f_01", "f_02", "f_03", "f_04", "f_05", "f_06", "f_07", "f_08", "f_10"}),
+        (
+            "looking at camera",
+            {"f_00", "f_01", "f_02", "f_03", "f_04", "f_05", "f_06", "f_07", "f_08", "f_10"},
+        ),
         ("not blurry", {"f_00", "f_01", "f_02", "f_03", "f_04", "f_05", "f_06", "f_07", "f_08", "f_09"}),
     ]:
         res = query_album_frames(
@@ -137,9 +146,7 @@ def test_smiling_looking_at_camera_not_blurry_and_compound_rules() -> None:
         "looking_at_camera",
         "sharp",
     }
-    assert {rf.frame_id for rf in compound.ranked_frames[:8]} == {
-        f"f_{i:02d}" for i in range(8)
-    }
+    assert {rf.frame_id for rf in compound.ranked_frames[:8]} == {f"f_{i:02d}" for i in range(8)}
 
 
 def test_sparse_rule_matches_never_empty_and_sort_by_fewest_violations() -> None:

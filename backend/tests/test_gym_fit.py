@@ -45,8 +45,28 @@ def _make_pose(
     kps[23] = PoseKeypoint(23, "left_hip", 0.41, 0.65, 0.0, 0.96, True)
     kps[24] = PoseKeypoint(24, "right_hip", 0.59, 0.65, 0.0, 0.96, True)
 
-    w_l = WristRelativePosition("left", True, l_wrist_zone, l_wrist_zone == "near_face", l_wrist_zone == "near_head", l_wrist_zone == "chest", 0.8, 0.0, 0.0)
-    w_r = WristRelativePosition("right", True, r_wrist_zone, r_wrist_zone == "near_face", r_wrist_zone == "near_head", r_wrist_zone == "chest", 0.8, 0.0, 0.0)
+    w_l = WristRelativePosition(
+        "left",
+        True,
+        l_wrist_zone,
+        l_wrist_zone == "near_face",
+        l_wrist_zone == "near_head",
+        l_wrist_zone == "chest",
+        0.8,
+        0.0,
+        0.0,
+    )
+    w_r = WristRelativePosition(
+        "right",
+        True,
+        r_wrist_zone,
+        r_wrist_zone == "near_face",
+        r_wrist_zone == "near_head",
+        r_wrist_zone == "chest",
+        0.8,
+        0.0,
+        0.0,
+    )
     metrics = BodyPoseMetrics(
         abs(r_sh[0] - l_sh[0]),
         abs(r_sh[0] - l_sh[0]) * 640.0,

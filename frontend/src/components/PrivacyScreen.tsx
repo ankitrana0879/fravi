@@ -62,7 +62,10 @@ export function PrivacyScreen({
 
   return (
     <div className="filter-workspace screen-enter">
-      <section className="glass-card upload-panel" aria-label="Privacy policy and controls">
+      <section
+        className="glass-card upload-panel"
+        aria-label="Privacy policy and controls"
+      >
         <div className="screen-header">
           <div className="sticker-row">
             <span className="sticker-badge sticker-badge--mint">
@@ -77,12 +80,13 @@ export function PrivacyScreen({
           </div>
 
           <h1 className="screen-title">
-            the <span className="gradient-text">30-second privacy promise</span> (no legalese traps)
+            the <span className="gradient-text">30-second privacy promise</span>{" "}
+            (no legalese traps)
           </h1>
           <p className="screen-subtitle">
-            Short, honest, and legally clear: we analyze your clip for framing, lighting, and pose
-            angles, keep zero biometric templates, and auto-delete everything within{" "}
-            {retentionHours} hours.
+            Short, honest, and legally clear: we analyze your clip for framing,
+            lighting, and pose angles, keep zero biometric templates, and
+            auto-delete everything within {retentionHours} hours.
           </p>
         </div>
 
@@ -99,14 +103,25 @@ export function PrivacyScreen({
         </div>
 
         {/* Interactive Age Gate & Instant Wipe Controls */}
-        <div className="glass-subcard" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div
+          className="glass-subcard"
+          style={{
+            padding: 16,
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+          }}
+        >
           <label className="filter-pill" style={{ width: "fit-content" }}>
             <input
               type="checkbox"
               checked={ageGateAccepted}
               onChange={(e) => onToggleAgeGate(e.target.checked)}
             />
-            <span>I confirm I am 13+ years old and agree to session-only processing ✅</span>
+            <span>
+              I confirm I am 13+ years old and agree to session-only processing
+              ✅
+            </span>
           </label>
 
           <div className="dock-row" style={{ justifyContent: "space-between" }}>
@@ -123,7 +138,11 @@ export function PrivacyScreen({
               {purging ? "wiping storage..." : "delete everything now"}
             </button>
 
-            <button type="button" className="btn-glass" onClick={onBackToUpload}>
+            <button
+              type="button"
+              className="btn-glass"
+              onClick={onBackToUpload}
+            >
               back to upload 🎬
             </button>
           </div>

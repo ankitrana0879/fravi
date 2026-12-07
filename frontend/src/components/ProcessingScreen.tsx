@@ -94,7 +94,10 @@ export function ProcessingScreen({
         <p className="processing-substep">{progress?.error || backendMsg}</p>
 
         <div className="progress-track">
-          <div className="progress-fill" style={{ width: `${Math.max(4, pct)}%` }} />
+          <div
+            className="progress-fill"
+            style={{ width: `${Math.max(4, pct)}%` }}
+          />
         </div>
 
         <div className="processing-stats">
@@ -107,12 +110,13 @@ export function ProcessingScreen({
               <span>{liveFrames.length} streamed live</span>
             </>
           )}
-          {progress?.elapsed_seconds !== undefined && progress.elapsed_seconds !== null && (
-            <>
-              <span>·</span>
-              <span>{progress.elapsed_seconds.toFixed(1)}s elapsed</span>
-            </>
-          )}
+          {progress?.elapsed_seconds !== undefined &&
+            progress.elapsed_seconds !== null && (
+              <>
+                <span>·</span>
+                <span>{progress.elapsed_seconds.toFixed(1)}s elapsed</span>
+              </>
+            )}
           <span>·</span>
           <span>
             {sampleFps} fps + I-frames · {imageFormat.toUpperCase()}
@@ -128,12 +132,22 @@ export function ProcessingScreen({
                   retry analysis ⚡
                 </button>
               )}
-              {onRetryLowFps && sampleFps > 2 && progress?.can_retry !== false && (
-                <button type="button" className="btn-glass" onClick={onRetryLowFps}>
-                  try faster 2 fps 🐢
-                </button>
-              )}
-              <button type="button" className="btn-glass" onClick={onBackToUpload}>
+              {onRetryLowFps &&
+                sampleFps > 2 &&
+                progress?.can_retry !== false && (
+                  <button
+                    type="button"
+                    className="btn-glass"
+                    onClick={onRetryLowFps}
+                  >
+                    try faster 2 fps 🐢
+                  </button>
+                )}
+              <button
+                type="button"
+                className="btn-glass"
+                onClick={onBackToUpload}
+              >
                 pick another clip 🎬
               </button>
             </>
@@ -148,7 +162,10 @@ export function ProcessingScreen({
 
       {/* Live SSE Streamed Frame Preview */}
       {liveFrames.length > 0 && (
-        <section className="glass-card filter-panel-card" aria-label="Live streamed album frames">
+        <section
+          className="glass-card filter-panel-card"
+          aria-label="Live streamed album frames"
+        >
           <div className="dock-row" style={{ justifyContent: "space-between" }}>
             <strong style={{ fontFamily: "var(--font-display)" }}>
               ⚡ filling in live ({liveFrames.length} frames ready)
@@ -172,7 +189,11 @@ export function ProcessingScreen({
                       loading="lazy"
                     />
                     <span className="frame-score-sticker">
-                      🔥 {Math.round(frame.fire_score_data?.fire_score ?? frame.quality_score)}
+                      🔥{" "}
+                      {Math.round(
+                        frame.fire_score_data?.fire_score ??
+                          frame.quality_score,
+                      )}
                     </span>
                   </div>
                   <div className="frame-card-body">
@@ -180,7 +201,10 @@ export function ProcessingScreen({
                       <span>{frame.timestamp_seconds.toFixed(2)}s</span>
                       {frame.face_analysis?.main_face?.jawline && (
                         <span>
-                          Jaw {Math.round(frame.face_analysis.main_face.jawline.jawline_score)}
+                          Jaw{" "}
+                          {Math.round(
+                            frame.face_analysis.main_face.jawline.jawline_score,
+                          )}
                         </span>
                       )}
                     </div>

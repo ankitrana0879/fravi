@@ -17,9 +17,7 @@ from services.queue.job_queue import JobCancelledError
 
 _PIPELINE_LOGGER = logging.getLogger("fravi.pipeline")
 
-_LAION_HEAD_URL = (
-    "https://github.com/LAION-AI/aesthetic-predictor/raw/main/sa_0_4_vit_b_32_linear.pth"
-)
+_LAION_HEAD_URL = "https://github.com/LAION-AI/aesthetic-predictor/raw/main/sa_0_4_vit_b_32_linear.pth"
 _DEFAULT_LAION_HEAD_PATH = (
     Path(__file__).resolve().parents[1] / "analysis" / "models" / "sa_0_4_vit_b_32_linear.pth"
 )
@@ -195,9 +193,7 @@ def score_frames_laion_aesthetic(
 
             batch = frame_items[start : start + eff_batch_size]
             raw_prepped = (
-                list(pool.map(_prep_one, batch))
-                if len(batch) > 2
-                else [_prep_one(x) for x in batch]
+                list(pool.map(_prep_one, batch)) if len(batch) > 2 else [_prep_one(x) for x in batch]
             )
             prepped = [(fid, tensor) for fid, tensor in raw_prepped if tensor is not None]
             for fid, tensor in raw_prepped:

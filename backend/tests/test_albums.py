@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from services.scoring import AlbumQuerySpec, detect_conflicting_filters, query_album_frames
+from services.scoring import AlbumQuerySpec, detect_conflicting_filters, query_album_frames  # noqa: E402
 
 
 def _make_manifest_frame(
@@ -30,12 +30,14 @@ def _make_manifest_frame(
     if jawline_score is not None or expressions is not None:
         main_face = {
             "jawline": {"jawline_score": jawline_score} if jawline_score is not None else None,
-            "expression": {
-                "tags": expressions or [],
-                "expression_appeal_score": expression_appeal,
-            }
-            if expressions is not None
-            else None,
+            "expression": (
+                {
+                    "tags": expressions or [],
+                    "expression_appeal_score": expression_appeal,
+                }
+                if expressions is not None
+                else None
+            ),
         }
 
     return {
@@ -297,7 +299,9 @@ def test_album_auto_groups_into_five_sections() -> None:
                 gym_fit=[{"key": "front_double_biceps", "label": "front double bi 💪", "confidence": 0.9}],
                 expressions=["serious/intense"],
             ),
-            "upper_body_angles": {"tags": [{"key": "v_taper_pose", "label": "that V-taper tho", "confidence": 0.85}]},
+            "upper_body_angles": {
+                "tags": [{"key": "v_taper_pose", "label": "that V-taper tho", "confidence": 0.85}]
+            },
         },
         {
             **_make_manifest_frame(
@@ -306,7 +310,9 @@ def test_album_auto_groups_into_five_sections() -> None:
                 fire_score=84.0,
                 laion_score=72.0,
                 jawline_score=55.0,
-                pose_tags=[{"key": "over_the_shoulder", "label": "over the shoulder glance", "confidence": 0.85}],
+                pose_tags=[
+                    {"key": "over_the_shoulder", "label": "over the shoulder glance", "confidence": 0.85}
+                ],
                 expressions=["laughing", "smiling"],
                 expression_appeal=91.0,
             ),

@@ -15,6 +15,7 @@ from services.analysis.body_pose import (
     TorsoOrientation,
     WristRelativePosition,
 )
+from services.analysis.expression import ExpressionAnalysis, ExpressionSignals
 from services.analysis.face_mesh import (
     DetectedFace,
     FaceAnalysisResult,
@@ -23,7 +24,6 @@ from services.analysis.face_mesh import (
 )
 from services.analysis.pose_classifiers import POSE_FILTER_LABELS, classify_frame_pose
 from services.scoring.jawline import JawlineAnalysis, JawlineMetrics
-from services.analysis.expression import ExpressionAnalysis, ExpressionSignals
 
 
 def _make_pose_result(
@@ -34,10 +34,7 @@ def _make_pose_result(
     right_vis: float = 0.95,
     mirror_hand: bool = False,
 ) -> BodyPoseResult:
-    kps = [
-        PoseKeypoint(idx, name, 0.5, 0.5, 0.0, 0.95, True)
-        for idx, name in enumerate(POSE_KEYPOINT_NAMES)
-    ]
+    kps = [PoseKeypoint(idx, name, 0.5, 0.5, 0.0, 0.95, True) for idx, name in enumerate(POSE_KEYPOINT_NAMES)]
 
     # Set shoulders, hips, knees, ankles to reflect standing vs sitting
     kps[11] = PoseKeypoint(11, "left_shoulder", 0.38, 0.25, 0.0, left_vis, True)
@@ -63,7 +60,11 @@ def _make_pose_result(
     orient_label = (
         "front"
         if abs(torso_yaw) < 16
-        else ("side_right" if torso_yaw >= 55 else ("side_left" if torso_yaw <= -55 else ("angled_right" if torso_yaw > 0 else "angled_left")))
+        else (
+            "side_right"
+            if torso_yaw >= 55
+            else ("side_left" if torso_yaw <= -55 else ("angled_right" if torso_yaw > 0 else "angled_left"))
+        )
     )
 
     left_wrist = WristRelativePosition(
@@ -104,7 +105,9 @@ def _make_pose_result(
         left_wrist=left_wrist,
         right_wrist=right_wrist,
         body_lean_angle_deg=lean_deg,
-        body_lean_direction="upright" if abs(lean_deg) < 6 else ("leaning_right" if lean_deg > 0 else "leaning_left"),
+        body_lean_direction=(
+            "upright" if abs(lean_deg) < 6 else ("leaning_right" if lean_deg > 0 else "leaning_left")
+        ),
         left_side_visibility=left_vis,
         right_side_visibility=right_vis,
         dominant_side="balanced",
@@ -116,11 +119,16 @@ def _make_pose_result(
 def _make_face_result(yaw: float = 0.0, pitch: float = 0.0, roll: float = 0.0) -> FaceAnalysisResult:
     bbox = FaceBoundingBox(0.4, 0.1, 0.6, 0.3, 0.2, 0.2, 0.04, 0.5, 0.2, 400, 100, 200, 200)
     expr = ExpressionAnalysis(
-        "model face", ["model face"], 85.0, False, False,
+        "model face",
+        ["model face"],
+        85.0,
+        False,
+        False,
         ExpressionSignals(0.1, 0.0, 0.05, 0.0, 0.1, 0.0, 0.9),
     )
     jaw = JawlineAnalysis(
-        80.0, "clean angle",
+        80.0,
+        "clean angle",
         JawlineMetrics(80.0, 80.0, 85.0, 80.0, 80.0, 85.0, 80.0, 150.0, 20.0),
     )
     face = DetectedFace(

@@ -91,7 +91,8 @@ def test_llm_translator_path_with_mocked_openai(monkeypatch) -> None:
     assert tr.preferred_gesture_keys == ["hand_in_hair"]
 
 
-def test_clip_vibe_search_ranks_matching_frame_higher(tmp_path: Path) -> None:
+def test_clip_vibe_search_ranks_matching_frame_higher(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("FRAVI_LIGHTWEIGHT_MODE", "0")
     # Frame 1: bright clean portrait-like image + matching arm-definition tags
     f1_path = tmp_path / "frame_00001.png"
     img1 = np.full((320, 320, 3), 185, dtype=np.uint8)

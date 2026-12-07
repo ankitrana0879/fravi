@@ -5,9 +5,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-import pytest
-
-from app.routes import extract as extract_route
 from backend.tests.test_api import _generate_test_video, _patch_storage, client
 from services.extraction import read_image_dimensions
 from services.queue import JOB_QUEUE

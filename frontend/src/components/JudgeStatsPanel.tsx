@@ -36,11 +36,14 @@ export function JudgeStatsPanel({
 }: JudgeStatsPanelProps) {
   const [open, setOpen] = useState(defaultOpen);
 
-  const totalExtracted = extractionProgress?.frames_extracted ?? framesResult.total_frames;
+  const totalExtracted =
+    extractionProgress?.frames_extracted ?? framesResult.total_frames;
   const analyzedCount = framesResult.kept_frames;
   const elapsed = extractionProgress?.elapsed_seconds;
   const elapsedText =
-    elapsed !== undefined && elapsed !== null ? `${elapsed.toFixed(1)}s` : "cached ⚡";
+    elapsed !== undefined && elapsed !== null
+      ? `${elapsed.toFixed(1)}s`
+      : "cached ⚡";
 
   const activeFilters: string[] = [
     ...selectedPoses,
@@ -66,7 +69,10 @@ export function JudgeStatsPanel({
     : "native ratio kept";
 
   return (
-    <section className="judge-stats-wrap" aria-label="Technical telemetry for judges">
+    <section
+      className="judge-stats-wrap"
+      aria-label="Technical telemetry for judges"
+    >
       <div className="dock-row" style={{ justifyContent: "space-between" }}>
         <button
           type="button"
@@ -75,13 +81,16 @@ export function JudgeStatsPanel({
           onClick={() => setOpen((prev) => !prev)}
         >
           <BarChart3 size={15} />
-          <span>{open ? "hide judges stats panel" : "stats panel for judges 📊"}</span>
+          <span>
+            {open ? "hide judges stats panel" : "stats panel for judges 📊"}
+          </span>
           {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </button>
 
         {!open && (
           <span className="file-selected-size">
-            {totalExtracted} extracted · {analyzedCount} bangers · {elapsedText} · {resLabel}
+            {totalExtracted} extracted · {analyzedCount} bangers · {elapsedText}{" "}
+            · {resLabel}
           </span>
         )}
       </div>
@@ -89,7 +98,9 @@ export function JudgeStatsPanel({
       {open && (
         <div className="glass-card judge-stats-panel">
           <div className="dock-row" style={{ justifyContent: "space-between" }}>
-            <strong style={{ fontFamily: "var(--font-display)", fontSize: "0.96rem" }}>
+            <strong
+              style={{ fontFamily: "var(--font-display)", fontSize: "0.96rem" }}
+            >
               ⚡ pipeline telemetry · for judges
             </strong>
             <div className="sticker-row">
@@ -111,7 +122,8 @@ export function JudgeStatsPanel({
               <span className="judge-metric-label">frames extracted</span>
               <strong className="judge-metric-value">{totalExtracted}</strong>
               <span className="judge-metric-sub">
-                {framesResult.fps_frame_count} fps + {framesResult.keyframe_count} I-frames
+                {framesResult.fps_frame_count} fps +{" "}
+                {framesResult.keyframe_count} I-frames
               </span>
             </article>
 
@@ -119,8 +131,8 @@ export function JudgeStatsPanel({
               <span className="judge-metric-label">frames analyzed</span>
               <strong className="judge-metric-value">{analyzedCount}</strong>
               <span className="judge-metric-sub">
-                {framesResult.discarded_frames} blur/dup filtered out · {framesResult.cluster_count}{" "}
-                clusters
+                {framesResult.discarded_frames} blur/dup filtered out ·{" "}
+                {framesResult.cluster_count} clusters
               </span>
             </article>
 
@@ -128,13 +140,17 @@ export function JudgeStatsPanel({
               <span className="judge-metric-label">processing time</span>
               <strong className="judge-metric-value">{elapsedText}</strong>
               <span className="judge-metric-sub">
-                avg fire score {Math.round(framesResult.average_fire_score)} / 100
+                avg fire score {Math.round(framesResult.average_fire_score)} /
+                100
               </span>
             </article>
 
             <article className="glass-subcard judge-metric-card">
               <span className="judge-metric-label">filters applied</span>
-              <strong className="judge-metric-value" style={{ fontSize: "1.05rem" }}>
+              <strong
+                className="judge-metric-value"
+                style={{ fontSize: "1.05rem" }}
+              >
                 {filterSummary}
               </strong>
               <span className="judge-metric-sub">
@@ -149,7 +165,9 @@ export function JudgeStatsPanel({
               <strong className="judge-metric-value">{resLabel}</strong>
               <span className="judge-metric-sub">
                 {resStatus}
-                {framesResult.orientation ? ` · ${framesResult.orientation}` : ""}
+                {framesResult.orientation
+                  ? ` · ${framesResult.orientation}`
+                  : ""}
               </span>
             </article>
           </div>

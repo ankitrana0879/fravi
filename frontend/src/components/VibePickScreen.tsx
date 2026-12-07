@@ -3,15 +3,14 @@ import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import type { ExtractionProgressResponse, FrameMetadata } from "../api/client";
 import { SIMPLE_VIBE_OPTIONS, type SimpleVibeOption } from "../vibeConfig";
 
-export { SIMPLE_VIBE_OPTIONS, type SimpleVibeOption };
-
 const PROCESSING_MESSAGES = [
   "finding ur best photos…",
   "checking lighting and angles…",
   "picking the sharpest shots…",
 ];
 
-export type ProcessingStallStatus = "none" | "slow" | "restarting" | "timeout" | "error";
+export type ProcessingStallStatus =
+  "none" | "slow" | "restarting" | "timeout" | "error";
 
 interface VibePickScreenProps {
   selectedVibeId: string;
@@ -71,7 +70,8 @@ export function VibePickScreen({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const inInput = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
+      const inInput =
+        target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
 
       if (e.key === "Escape") {
         e.preventDefault();
@@ -95,13 +95,18 @@ export function VibePickScreen({
         }
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        const cur = SIMPLE_VIBE_OPTIONS.findIndex((v) => v.id === selectedVibeId);
+        const cur = SIMPLE_VIBE_OPTIONS.findIndex(
+          (v) => v.id === selectedVibeId,
+        );
         const next = (cur + 1) % SIMPLE_VIBE_OPTIONS.length;
         onSelectVibe(SIMPLE_VIBE_OPTIONS[next]);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        const cur = SIMPLE_VIBE_OPTIONS.findIndex((v) => v.id === selectedVibeId);
-        const prev = (cur - 1 + SIMPLE_VIBE_OPTIONS.length) % SIMPLE_VIBE_OPTIONS.length;
+        const cur = SIMPLE_VIBE_OPTIONS.findIndex(
+          (v) => v.id === selectedVibeId,
+        );
+        const prev =
+          (cur - 1 + SIMPLE_VIBE_OPTIONS.length) % SIMPLE_VIBE_OPTIONS.length;
         onSelectVibe(SIMPLE_VIBE_OPTIONS[prev]);
       }
     };
@@ -122,7 +127,9 @@ export function VibePickScreen({
       : stallStatus === "slow"
         ? "taking longer than usual, hang tight…"
         : progress?.message?.trim() ||
-          (progress?.status === "queued" ? "starting up…" : PROCESSING_MESSAGES[msgIdx]);
+          (progress?.status === "queued"
+            ? "starting up…"
+            : PROCESSING_MESSAGES[msgIdx]);
 
   if (failed) {
     const failureDetail =
@@ -133,7 +140,9 @@ export function VibePickScreen({
           "something went wrong on our side, try again";
     return (
       <section className="premium-card empty-album-card" role="alert">
-        <h1 className="screen-title">something went wrong on our side, try again</h1>
+        <h1 className="screen-title">
+          something went wrong on our side, try again
+        </h1>
         <p className="screen-subtitle">{failureDetail}</p>
         <div className="vibe-cta-row" style={{ justifyContent: "center" }}>
           <button
@@ -144,7 +153,11 @@ export function VibePickScreen({
             try again
           </button>
           {onTryDemo && (
-            <button type="button" className="btn-ghost-pill" onClick={onTryDemo}>
+            <button
+              type="button"
+              className="btn-ghost-pill"
+              onClick={onTryDemo}
+            >
               use demo instead
             </button>
           )}
@@ -170,7 +183,11 @@ export function VibePickScreen({
                   <div
                     key={slot}
                     className={slotClass}
-                    style={thumbFrame || stallStatus !== "none" ? undefined : { animationDelay: `${slot * 140}ms` }}
+                    style={
+                      thumbFrame || stallStatus !== "none"
+                        ? undefined
+                        : { animationDelay: `${slot * 140}ms` }
+                    }
                   >
                     {thumbFrame && (
                       <img
@@ -185,7 +202,10 @@ export function VibePickScreen({
             </div>
           </div>
 
-          <div className="dock-row" style={{ justifyContent: "space-between", width: "100%" }}>
+          <div
+            className="dock-row"
+            style={{ justifyContent: "space-between", width: "100%" }}
+          >
             <strong key={statusHeadline} className="crossfade-msg">
               {statusHeadline}
             </strong>
@@ -197,7 +217,10 @@ export function VibePickScreen({
           </div>
 
           {liveFrames.length > 0 && (
-            <div className="live-preview-strip" aria-label="Photos found so far">
+            <div
+              className="live-preview-strip"
+              aria-label="Photos found so far"
+            >
               {liveFrames.slice(0, 8).map((frame) => (
                 <img
                   key={frame.frame_id}
@@ -239,7 +262,11 @@ export function VibePickScreen({
           <span className="launcher-mode-pill">Vibe</span>
         </div>
 
-        <div className={`launcher-rows ${isCustomTextActive ? "launcher-rows--dimmed" : ""}`} role="radiogroup" aria-label="Vibe options">
+        <div
+          className={`launcher-rows ${isCustomTextActive ? "launcher-rows--dimmed" : ""}`}
+          role="radiogroup"
+          aria-label="Vibe options"
+        >
           {SIMPLE_VIBE_OPTIONS.map((vibe, idx) => {
             const active = !isCustomTextActive && selectedVibeId === vibe.id;
             const kbdLabel = idx === 0 ? "↵" : String(idx + 1);
@@ -289,7 +316,11 @@ export function VibePickScreen({
               retry
             </button>
             {onTryDemo && (
-              <button type="button" className="btn-secondary" onClick={onTryDemo}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={onTryDemo}
+              >
                 use demo instead
               </button>
             )}
@@ -325,7 +356,11 @@ export function VibePickScreen({
         </button>
 
         {isAdvanced && (
-          <button type="button" className="btn-secondary" onClick={onOpenMoreOptions}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={onOpenMoreOptions}
+          >
             <SlidersHorizontal size={15} />
             more options
           </button>

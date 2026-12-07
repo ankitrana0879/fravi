@@ -300,7 +300,14 @@ def score_frame_jawline(
     contrast_ratio = (mean_edge + 2.0) / (mean_cheek + 4.0)
 
     contour_clarity = round(
-        min(100.0, max(0.0, (1.0 - math.exp(-mean_edge / 22.0)) * 65.0 + min(35.0, max(0.0, (contrast_ratio - 1.0) * 18.0)))),
+        min(
+            100.0,
+            max(
+                0.0,
+                (1.0 - math.exp(-mean_edge / 22.0)) * 65.0
+                + min(35.0, max(0.0, (contrast_ratio - 1.0) * 18.0)),
+            ),
+        ),
         2,
     )
 
@@ -315,30 +322,21 @@ def score_frame_jawline(
             100.0,
             max(
                 0.0,
-                (1.0 - math.exp(-chin_mean_grad / 22.0)) * 68.0
-                + min(32.0, max(0.0, chin_drop * 1.1)),
+                (1.0 - math.exp(-chin_mean_grad / 22.0)) * 68.0 + min(32.0, max(0.0, chin_drop * 1.1)),
             ),
         ),
         2,
     )
 
-    overall_drop = (
-        float(np.mean(jaw_lumas) - np.mean(neck_lumas))
-        if jaw_lumas and neck_lumas
-        else 0.0
-    )
+    overall_drop = float(np.mean(jaw_lumas) - np.mean(neck_lumas)) if jaw_lumas and neck_lumas else 0.0
     sep_from_drop = min(60.0, max(0.0, (overall_drop + 4.0) * 1.4))
     sep_from_grad = (1.0 - math.exp(-chin_mean_grad / 26.0)) * 40.0
     neck_to_jaw_separation = round(min(100.0, max(0.0, sep_from_drop + sep_from_grad)), 2)
 
-    jaw_angle_sharpness = _compute_gonial_sharpness(
-        landmarks_468, grad, face_cx, face_cy, face_h_px
-    )
+    jaw_angle_sharpness = _compute_gonial_sharpness(landmarks_468, grad, face_cx, face_cy, face_h_px)
     symmetry_score = _compute_contour_symmetry(landmarks_468, yaw, roll)
     pose_angle_score, pose_note = _compute_pose_angle_score(yaw, pitch, roll)
-    lighting_score, jaw_luma, shadow_contrast = _compute_lighting_definition(
-        jaw_lumas, neck_lumas
-    )
+    lighting_score, jaw_luma, shadow_contrast = _compute_lighting_definition(jaw_lumas, neck_lumas)
 
     weighted = (
         0.20 * jaw_angle_sharpness

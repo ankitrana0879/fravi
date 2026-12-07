@@ -51,7 +51,7 @@ def _make_face_landmarks(
     lms = [_DummyLandmark(x=cx, y=cy, z=0.0) for _ in range(478)]
 
     # Bounding extremes of the face oval
-    lms[10] = _DummyLandmark(cx, cy - half_h, 0.0)   # top
+    lms[10] = _DummyLandmark(cx, cy - half_h, 0.0)  # top
     lms[152] = _DummyLandmark(cx, cy + half_h, 0.0)  # chin
     lms[234] = _DummyLandmark(cx - half_w, cy, 0.0)  # left cheek
     lms[454] = _DummyLandmark(cx + half_w, cy, 0.0)  # right cheek

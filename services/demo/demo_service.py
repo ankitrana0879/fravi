@@ -45,15 +45,25 @@ _ARCHETYPES = [
         "bg_bot": (14, 10, 26),
         "glow": (120, 155, 255),  # BGR warm amber-gold
         "accent": (212, 132, 252),
-        "poses": [("three_quarter", "3/4 turn ✨", 0.94), ("jawline_angle", "jawline angle 😮‍💨", 0.91), ("confident_posture", "confident posture ⚡", 0.89)],
+        "poses": [
+            ("three_quarter", "3/4 turn ✨", 0.94),
+            ("jawline_angle", "jawline angle 😮‍💨", 0.91),
+            ("confident_posture", "confident posture ⚡", 0.89),
+        ],
         "expr_primary": "confident_smirk",
         "expr_tags": ["confident", "subtle_smirk"],
         "expr_appeal": 91.0,
         "jawline": 93.4,
         "gestures": [("chin_rest", "chin rest 🤔", 0.84)],
-        "upper": [("strong_shoulder_frame", "strong shoulder line 📐", 0.88), ("defined_arm_angle", "defined arm angle 💪", 0.83)],
+        "upper": [
+            ("strong_shoulder_frame", "strong shoulder line 📐", 0.88),
+            ("defined_arm_angle", "defined arm angle 💪", 0.83),
+        ],
         "gym": [],
-        "library": [("jawline_turn", "Jawline Turn", "😮‍💨", "Headphones/Jaw"), ("main_character", "Main Character", "🎬", "Trending")],
+        "library": [
+            ("jawline_turn", "Jawline Turn", "😮‍💨", "Headphones/Jaw"),
+            ("main_character", "Main Character", "🎬", "Trending"),
+        ],
         "quality": 93.5,
         "comp": 91.0,
         "light": 94.0,
@@ -65,7 +75,11 @@ _ARCHETYPES = [
         "bg_bot": (12, 12, 22),
         "glow": (182, 114, 244),
         "accent": (244, 114, 182),
-        "poses": [("walking", "walking candid 🚶", 0.95), ("looking_away", "candid look away 👀", 0.88), ("confident_posture", "confident posture ⚡", 0.90)],
+        "poses": [
+            ("walking", "walking candid 🚶", 0.95),
+            ("looking_away", "candid look away 👀", 0.88),
+            ("confident_posture", "confident posture ⚡", 0.90),
+        ],
         "expr_primary": "genuine_smile",
         "expr_tags": ["genuine_smile", "candid_laugh"],
         "expr_appeal": 94.2,
@@ -73,7 +87,10 @@ _ARCHETYPES = [
         "gestures": [("open_palm", "relaxed open hand 🖐️", 0.78)],
         "upper": [("clean_silhouette", "clean silhouette ✨", 0.86)],
         "gym": [],
-        "library": [("main_character", "Main Character", "🎬", "Trending"), ("candid_stride", "Candid Stride", "🚶", "Candid")],
+        "library": [
+            ("main_character", "Main Character", "🎬", "Trending"),
+            ("candid_stride", "Candid Stride", "🚶", "Candid"),
+        ],
         "quality": 92.8,
         "comp": 90.2,
         "light": 89.4,
@@ -85,13 +102,21 @@ _ARCHETYPES = [
         "bg_bot": (10, 14, 20),
         "glow": (153, 211, 52),
         "accent": (238, 211, 34),
-        "poses": [("standing", "standing tall 🧍", 0.92), ("mirror_pose", "mirror check 📱", 0.86), ("confident_posture", "confident posture ⚡", 0.93)],
+        "poses": [
+            ("standing", "standing tall 🧍", 0.92),
+            ("mirror_pose", "mirror check 📱", 0.86),
+            ("confident_posture", "confident posture ⚡", 0.93),
+        ],
         "expr_primary": "neutral_clean",
         "expr_tags": ["confident", "neutral_clean"],
         "expr_appeal": 86.0,
         "jawline": 88.0,
         "gestures": [("flex_fist", "power flex ✊", 0.91)],
-        "upper": [("defined_arm_angle", "defined arm angle 💪", 0.95), ("delt_cap_light", "delt lighting pop ⚡", 0.92), ("strong_shoulder_frame", "strong shoulder line 📐", 0.90)],
+        "upper": [
+            ("defined_arm_angle", "defined arm angle 💪", 0.95),
+            ("delt_cap_light", "delt lighting pop ⚡", 0.92),
+            ("strong_shoulder_frame", "strong shoulder line 📐", 0.90),
+        ],
         "gym": [("front_double_bicep", "front double bi 💪", 0.94), ("side_chest", "side chest 🔥", 0.86)],
         "library": [("gym_flex", "Gym Flex", "💪", "Gym Fit")],
         "quality": 91.4,
@@ -105,7 +130,11 @@ _ARCHETYPES = [
         "bg_bot": (20, 14, 28),
         "glow": (195, 160, 255),
         "accent": (250, 200, 235),
-        "poses": [("head_tilt", "subtle head tilt ✨", 0.93), ("sitting", "relaxed sit 🪑", 0.87), ("facing_camera", "direct eye contact 🎯", 0.91)],
+        "poses": [
+            ("head_tilt", "subtle head tilt ✨", 0.93),
+            ("sitting", "relaxed sit 🪑", 0.87),
+            ("facing_camera", "direct eye contact 🎯", 0.91),
+        ],
         "expr_primary": "soft_smile",
         "expr_tags": ["soft_smile", "genuine_smile"],
         "expr_appeal": 95.0,
@@ -113,7 +142,10 @@ _ARCHETYPES = [
         "gestures": [("peace_sign", "peace sign ✌️", 0.93), ("hair_tuck", "candid hair touch ✨", 0.85)],
         "upper": [("clean_silhouette", "clean silhouette ✨", 0.84)],
         "gym": [],
-        "library": [("soft_portrait", "Soft Portrait", "🌸", "Portrait"), ("peace_vibe", "Peace Vibe", "✌️", "Hands")],
+        "library": [
+            ("soft_portrait", "Soft Portrait", "🌸", "Portrait"),
+            ("peace_vibe", "Peace Vibe", "✌️", "Hands"),
+        ],
         "quality": 90.8,
         "comp": 92.5,
         "light": 93.2,
@@ -125,13 +157,20 @@ _ARCHETYPES = [
         "bg_bot": (11, 13, 21),
         "glow": (235, 210, 165),
         "accent": (180, 225, 255),
-        "poses": [("standing", "standing tall 🧍", 0.94), ("leaning", "lowkey leaning 🧱", 0.89), ("facing_camera", "direct eye contact 🎯", 0.92)],
+        "poses": [
+            ("standing", "standing tall 🧍", 0.94),
+            ("leaning", "lowkey leaning 🧱", 0.89),
+            ("facing_camera", "direct eye contact 🎯", 0.92),
+        ],
         "expr_primary": "neutral_clean",
         "expr_tags": ["neutral_clean", "confident"],
         "expr_appeal": 89.2,
         "jawline": 90.6,
         "gestures": [("pocket_chill", "relaxed pocket stance 🧥", 0.86)],
-        "upper": [("strong_shoulder_frame", "strong shoulder line 📐", 0.87), ("clean_silhouette", "clean silhouette ✨", 0.92)],
+        "upper": [
+            ("strong_shoulder_frame", "strong shoulder line 📐", 0.87),
+            ("clean_silhouette", "clean silhouette ✨", 0.92),
+        ],
         "gym": [],
         "library": [("clean_editorial", "Clean Editorial", "🧼", "Editorial")],
         "quality": 94.0,
@@ -151,7 +190,10 @@ _ARCHETYPES = [
         "expr_appeal": 84.0,
         "jawline": 87.2,
         "gestures": [("waist_frame", "hand framing waist ✨", 0.88)],
-        "upper": [("delt_cap_light", "delt lighting pop ⚡", 0.91), ("defined_arm_angle", "defined arm angle 💪", 0.89)],
+        "upper": [
+            ("delt_cap_light", "delt lighting pop ⚡", 0.91),
+            ("defined_arm_angle", "defined arm angle 💪", 0.89),
+        ],
         "gym": [("lat_spread", "back & lats spread 🦅", 0.92), ("side_triceps", "side tri carve 🔥", 0.85)],
         "library": [("lat_taper", "Lat Taper", "🦅", "Gym Fit")],
         "quality": 89.6,
@@ -475,7 +517,11 @@ def _ensure_demo_cache(cache_dir: Path) -> Path:
         video_path = cache_dir / "sample_demo.mp4"
         frames_dir = cache_dir / "frames"
         thumbs_dir = cache_dir / "thumbs"
-        if marker.is_file() and video_path.is_file() and len(list(frames_dir.glob("frame_*.jpg"))) == DEMO_FRAME_COUNT:
+        if (
+            marker.is_file()
+            and video_path.is_file()
+            and len(list(frames_dir.glob("frame_*.jpg"))) == DEMO_FRAME_COUNT
+        ):
             return cache_dir
 
         if cache_dir.exists():
@@ -593,8 +639,7 @@ def provision_demo_job(
         2,
     )
     avg_jaw = round(
-        sum(e["face_analysis"]["main_face"]["jawline"]["jawline_score"] for e in entries)
-        / len(entries),
+        sum(e["face_analysis"]["main_face"]["jawline"]["jawline_score"] for e in entries) / len(entries),
         2,
     )
     avg_fire = round(sum(e["fire_score_data"]["fire_score"] for e in entries) / len(entries), 2)
@@ -720,7 +765,7 @@ def provision_demo_job(
         "keyframe_count": 15,
         "kept_frames": DEMO_FRAME_COUNT,
         "discarded_frames": DEMO_EXTRACTED_TOTAL - DEMO_FRAME_COUNT,
-        "discard_breakdown": manifest["quality_summary"]["discard_breakdown"],
+        "discard_breakdown": dict(manifest["quality_summary"]["discard_breakdown"]),  # type: ignore[index]
         "average_kept_score": avg_kept,
         "faces_detected_frames": DEMO_FRAME_COUNT,
         "no_face_frames": 0,

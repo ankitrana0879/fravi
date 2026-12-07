@@ -14,13 +14,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path
-from typing import Callable, Iterator, Literal
+from typing import Any, Callable, Iterator, Literal
 
 from services.queue.job_queue import JobCancelledError
 
 ImageFormat = Literal["png", "jpg"]
 OrientationType = Literal["vertical", "horizontal", "square"]
 ProgressCallback = Callable[[str, int, str, int], None]
+
 
 def _default_max_duration() -> float:
     default = "60.0" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "90.0"
@@ -182,9 +183,7 @@ def check_ffmpeg() -> FFmpegStatus:
 def _require_binaries() -> tuple[str, str]:
     status = check_ffmpeg()
     if not status.binary_path or not status.ffprobe_path or not status.available:
-        raise RuntimeError(
-            "FFmpeg and FFprobe are required for frame extraction. Ensure both are installed."
-        )
+        raise RuntimeError("FFmpeg and FFprobe are required for frame extraction. Ensure both are installed.")
     return status.binary_path, status.ffprobe_path
 
 
@@ -218,16 +217,12 @@ def probe_video(video_path: Path) -> VideoMetadata:
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
     if proc.returncode != 0:
         err = proc.stderr.strip() or "unknown error"
-        raise CorruptedVideoError(
-            f"oof, this video file looks corrupted or unreadable 🧩 ({err})"
-        )
+        raise CorruptedVideoError(f"oof, this video file looks corrupted or unreadable 🧩 ({err})")
 
     payload = json.loads(proc.stdout or "{}")
     streams = payload.get("streams") or []
     if not streams:
-        raise CorruptedVideoError(
-            "oof, no readable video stream found in this file 🧩 try re-exporting it!"
-        )
+        raise CorruptedVideoError("oof, no readable video stream found in this file 🧩 try re-exporting it!")
 
     stream = streams[0]
     coded_width = int(stream["width"])
@@ -247,9 +242,7 @@ def probe_video(video_path: Path) -> VideoMetadata:
     else:
         native_width, native_height = coded_width, coded_height
 
-    duration = float(
-        stream.get("duration") or payload.get("format", {}).get("duration") or 0.0
-    )
+    duration = float(stream.get("duration") or payload.get("format", {}).get("duration") or 0.0)
     fps = _parse_rate(stream.get("avg_frame_rate")) or _parse_rate(stream.get("r_frame_rate"))
 
     return VideoMetadata(
@@ -492,7 +485,12 @@ def extract_frames(
             )
             on_progress("extracting_fps", 12, msg, 0)
 
-        progress_state = {"fps_ratio": 0.0, "key_ratio": 0.0 if include_keyframes else 1.0, "fps_n": 0, "key_n": 0}
+        progress_state = {
+            "fps_ratio": 0.0,
+            "key_ratio": 0.0 if include_keyframes else 1.0,
+            "fps_n": 0,
+            "key_n": 0,
+        }
         prog_lock = threading.Lock()
 
         def _emit_combined() -> None:
@@ -504,7 +502,7 @@ def extract_frames(
                     if include_keyframes
                     else progress_state["fps_ratio"]
                 )
-                seen = progress_state["fps_n"] + progress_state["key_n"]
+                seen = int(progress_state["fps_n"] + progress_state["key_n"])
             pct = 12 + int(combined * 76)
             on_progress("extracting_fps", pct, "pulling native frames & keyframes…", seen)
 
@@ -603,7 +601,7 @@ def extract_frames(
                 len(fps_frames) + len(key_frames),
             )
 
-        merged: list[dict[str, object]] = [
+        merged: list[dict[str, Any]] = [
             {
                 "src": path,
                 "timestamp": ts,
@@ -636,7 +634,7 @@ def extract_frames(
             step = len(merged) / float(MAX_FRAMES_PER_VIDEO)
             merged = [merged[int(i * step)] for i in range(MAX_FRAMES_PER_VIDEO)]
 
-        def _finalize_one(idx: int, item: dict[str, object]) -> ExtractedFrame:
+        def _finalize_one(idx: int, item: dict[str, Any]) -> ExtractedFrame:
             src_path = Path(str(item["src"]))
             frame_id = f"frame_{idx:05d}"
             filename = f"{frame_id}.{ext}"

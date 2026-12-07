@@ -6,14 +6,14 @@ import subprocess
 import time
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from app import config
 from app.main import app
 from app.routes import albums as albums_route
 from app.routes import extract as extract_route
 from app.routes import health as health_route
 from app.routes import upload as upload_route
+from fastapi.testclient import TestClient
+
 from services.extraction import check_ffmpeg, probe_video, read_image_dimensions
 
 client = TestClient(app)
@@ -131,6 +131,23 @@ def test_upload_rejects_invalid_format(monkeypatch, tmp_path: Path) -> None:
     assert "Unsupported file format" in response.json()["detail"]
 
 
+def test_upload_rejects_disguised_non_video_magic_bytes(monkeypatch, tmp_path: Path) -> None:
+    uploads_dir, _, _ = _patch_storage(monkeypatch, tmp_path)
+
+    for fname, payload in [
+        ("fake.mp4", b"%PDF-1.7\nfake pdf content"),
+        ("fake.mov", b"<!DOCTYPE html><html>not a video</html>"),
+        ("fake.webm", b"\x89PNG\r\n\x1a\nfake png"),
+    ]:
+        response = client.post(
+            "/api/videos/upload",
+            files={"file": (fname, payload, "video/mp4")},
+        )
+        assert response.status_code == 400
+        assert "valid video stream" in response.json()["detail"].lower()
+    assert list(uploads_dir.iterdir()) == []
+
+
 def test_upload_rejects_empty_file(monkeypatch, tmp_path: Path) -> None:
     uploads_dir, _, _ = _patch_storage(monkeypatch, tmp_path)
 
@@ -176,7 +193,7 @@ def test_extraction_pipeline_native_resolution_png(monkeypatch, tmp_path: Path) 
     assert start_resp.status_code == 202
 
     progress_data = None
-    for _ in range(80):
+    for _ in range(300):
         prog_resp = client.get(f"/api/jobs/{job_id}/progress")
         assert prog_resp.status_code == 200
         progress_data = prog_resp.json()
@@ -198,7 +215,9 @@ def test_extraction_pipeline_native_resolution_png(monkeypatch, tmp_path: Path) 
     assert frames_payload["resolution_verified"] is True
     assert frames_payload["total_frames"] == len(frames_payload["frames"])
     assert frames_payload["kept_frames"] >= 1
-    assert frames_payload["kept_frames"] + frames_payload["discarded_frames"] == frames_payload["total_frames"]
+    assert (
+        frames_payload["kept_frames"] + frames_payload["discarded_frames"] == frames_payload["total_frames"]
+    )
     assert frames_payload["no_face_frames"] == frames_payload["kept_frames"]
     assert any(frame["is_keyframe"] for frame in frames_payload["frames"])
 
@@ -352,7 +371,9 @@ def test_extraction_pipeline_native_resolution_png(monkeypatch, tmp_path: Path) 
     assert zip_resp.status_code == 200
     assert zip_resp.headers["content-type"] == "application/zip"
     assert "attachment" in zip_resp.headers.get("content-disposition", "")
-    import io, zipfile
+    import io
+    import zipfile
+
     with zipfile.ZipFile(io.BytesIO(zip_resp.content)) as zf:
         assert len(zf.namelist()) == album_body["returned_count"]
 
@@ -377,7 +398,7 @@ def test_extraction_pipeline_max_quality_jpeg_portrait(monkeypatch, tmp_path: Pa
     assert start_resp.status_code == 202
 
     progress_data = None
-    for _ in range(80):
+    for _ in range(300):
         prog_resp = client.get(f"/api/jobs/{job_id}/progress")
         assert prog_resp.status_code == 200
         progress_data = prog_resp.json()

@@ -32,20 +32,23 @@ import { AlbumViewScreen } from "./components/AlbumViewScreen";
 import { Header } from "./components/Header";
 import { UploadScreen } from "./components/UploadScreen";
 import {
-  SIMPLE_VIBE_OPTIONS,
   VibePickScreen,
   type ProcessingStallStatus,
-  type SimpleVibeOption,
 } from "./components/VibePickScreen";
+import { SIMPLE_VIBE_OPTIONS, type SimpleVibeOption } from "./vibeConfig";
 
 const FilterSelectScreen = lazy(() =>
-  import("./components/FilterSelectScreen").then((m) => ({ default: m.FilterSelectScreen }))
+  import("./components/FilterSelectScreen").then((m) => ({
+    default: m.FilterSelectScreen,
+  })),
 );
 const FrameModal = lazy(() =>
-  import("./components/FrameModal").then((m) => ({ default: m.FrameModal }))
+  import("./components/FrameModal").then((m) => ({ default: m.FrameModal })),
 );
 const PrivacyScreen = lazy(() =>
-  import("./components/PrivacyScreen").then((m) => ({ default: m.PrivacyScreen }))
+  import("./components/PrivacyScreen").then((m) => ({
+    default: m.PrivacyScreen,
+  })),
 );
 
 const SESSION_RECOVERY_KEY = "fravi_active_session_v1";
@@ -83,25 +86,38 @@ export function App() {
   const [isAdvanced, setIsAdvanced] = useState<boolean>(hasDevQueryFlag);
   const [isTabHidden, setIsTabHidden] = useState<boolean>(false);
   const [isLowEndDevice] = useState<boolean>(detectLowEndDevice);
-  const [backendStatus, setBackendStatus] = useState<"checking" | "ready" | "waking">("checking");
+  const [backendStatus, setBackendStatus] = useState<
+    "checking" | "ready" | "waking"
+  >("checking");
 
-  const pingBackendWakeup = async () => {
+  const pingBackendWakeup = () => {
     setBackendStatus("checking");
-    try {
-      await fetchHealth();
-      setBackendStatus("ready");
-    } catch {
-      setBackendStatus("waking");
-    }
+    void fetchHealth()
+      .then(() => setBackendStatus("ready"))
+      .catch(() => setBackendStatus("waking"));
   };
 
   useEffect(() => {
-    void pingBackendWakeup();
+    let active = true;
+    void fetchHealth()
+      .then(() => {
+        if (active) setBackendStatus("ready");
+      })
+      .catch(() => {
+        if (active) setBackendStatus("waking");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const setScreen = (next: Screen, pushHistory = true) => {
     setScreenState(next);
-    if (pushHistory && typeof window !== "undefined" && window.history?.pushState) {
+    if (
+      pushHistory &&
+      typeof window !== "undefined" &&
+      window.history?.pushState
+    ) {
       try {
         window.history.pushState({ fraviScreen: next }, "");
       } catch {
@@ -110,7 +126,9 @@ export function App() {
     }
   };
 
-  const [poseLibraryCatalog, setPoseLibraryCatalog] = useState<PoseLibraryCatalogItem[]>([]);
+  const [poseLibraryCatalog, setPoseLibraryCatalog] = useState<
+    PoseLibraryCatalogItem[]
+  >([]);
   const [ageGateAccepted, setAgeGateAccepted] = useState<boolean>(true);
   const [purging, setPurging] = useState(false);
   const [purgeFeedback, setPurgeFeedback] = useState<string | null>(null);
@@ -126,8 +144,10 @@ export function App() {
   const [liveFrames, setLiveFrames] = useState<FrameMetadata[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [stallStatus, setStallStatus] = useState<ProcessingStallStatus>("none");
-  const [framesResult, setFramesResult] = useState<JobFramesResponse | null>(null);
-  const lastProgressTimestampRef = useRef<number>(Date.now());
+  const [framesResult, setFramesResult] = useState<JobFramesResponse | null>(
+    null,
+  );
+  const lastProgressTimestampRef = useRef<number>(0);
   const lastProgressSigRef = useRef<string>("");
   const sseWatchdogRef = useRef<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -138,11 +158,25 @@ export function App() {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2200);
+    toastTimerRef.current = window.setTimeout(
+      () => setToastMessage(null),
+      2200,
+    );
   };
 
   // Simple Vibe Selection state (Screen 2)
-  const [selectedVibeId, setSelectedVibeId] = useState<string>("best");
+  const [selectedVibeId, setSelectedVibeId] = useState<string>(() => {
+    try {
+      const raw = window.sessionStorage.getItem(SESSION_RECOVERY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { selectedVibeId?: string };
+        if (parsed.selectedVibeId) return parsed.selectedVibeId;
+      }
+    } catch {
+      // Ignore invalid sessionStorage
+    }
+    return "best";
+  });
   const [queuedAutoOpen, setQueuedAutoOpen] = useState<boolean>(false);
 
   // Underlying filter state (used by Vibe cards & Advanced "More options")
@@ -151,12 +185,24 @@ export function App() {
   const [jawlineEnabled, setJawlineEnabled] = useState(false);
   const [minJawlineScore, setMinJawlineScore] = useState<number>(0);
   const [minFireScore, setMinFireScore] = useState<number>(0);
-  const [vibeQuery, setVibeQuery] = useState("");
+  const [vibeQuery, setVibeQuery] = useState(() => {
+    try {
+      const raw = window.sessionStorage.getItem(SESSION_RECOVERY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { vibeQuery?: string };
+        if (parsed.vibeQuery) return parsed.vibeQuery;
+      }
+    } catch {
+      // Ignore invalid sessionStorage
+    }
+    return "";
+  });
   const [userTypedText, setUserTypedText] = useState(false);
   const [ignoredRuleIds, setIgnoredRuleIds] = useState<string[]>([]);
   const [vibeSearching, setVibeSearching] = useState(false);
   const [vibeResult, setVibeResult] = useState<VibeSearchResponse | null>(null);
-  const [fireWeights, setFireWeights] = useState<FireScoreWeights>(DEFAULT_FIRE_WEIGHTS);
+  const [fireWeights, setFireWeights] =
+    useState<FireScoreWeights>(DEFAULT_FIRE_WEIGHTS);
   const [rescoring, setRescoring] = useState(false);
   const [albumMatchModeState, setAlbumMatchModeState] = useState<{
     mode: AlbumMatchMode;
@@ -172,7 +218,9 @@ export function App() {
   const [buildingAlbum, setBuildingAlbum] = useState(false);
   const [albumResult, setAlbumResult] = useState<AlbumResponse | null>(null);
   const [albumError, setAlbumError] = useState<string | null>(null);
-  const [inspectedFrame, setInspectedFrame] = useState<FrameMetadata | null>(null);
+  const [inspectedFrame, setInspectedFrame] = useState<FrameMetadata | null>(
+    null,
+  );
 
   const stopPolling = () => {
     if (pollTimerRef.current !== null) {
@@ -196,7 +244,7 @@ export function App() {
 
   const markProgressActivity = (
     next: ExtractionProgressResponse,
-    frameCount?: number
+    frameCount?: number,
   ) => {
     const count = frameCount ?? liveFrames.length;
     const sig = `${next.status}|${next.progress}|${next.frames_extracted}|${count}`;
@@ -211,7 +259,8 @@ export function App() {
 
   useEffect(() => {
     const onPopState = (ev: PopStateEvent) => {
-      const targetScreen = (ev.state as { fraviScreen?: Screen } | null)?.fraviScreen;
+      const targetScreen = (ev.state as { fraviScreen?: Screen } | null)
+        ?.fraviScreen;
       if (targetScreen) {
         setScreenState(targetScreen);
       } else {
@@ -233,8 +282,6 @@ export function App() {
         selectedVibeId?: string;
         vibeQuery?: string;
       };
-      if (saved.selectedVibeId) setSelectedVibeId(saved.selectedVibeId);
-      if (saved.vibeQuery) setVibeQuery(saved.vibeQuery);
       if (saved.albumId) {
         void fetchAlbumById(saved.albumId)
           .then((alb) => {
@@ -265,7 +312,7 @@ export function App() {
             albumId: albumResult?.album_id,
             selectedVibeId,
             vibeQuery,
-          })
+          }),
         );
       }
     } catch {
@@ -278,24 +325,10 @@ export function App() {
     const onVisChange = () => {
       const hidden = document.visibilityState === "hidden";
       setIsTabHidden(hidden);
-      if (!hidden && isProcessing && uploadResult) {
-        void fetchExtractionProgress(uploadResult.job_id)
-          .then((prog) => {
-            setExtractionProgress(prog);
-            if (prog.status === "completed") {
-              void handleJobCompleted(uploadResult.job_id);
-            } else if (prog.status === "running" || prog.status === "queued") {
-              if (!eventSourceRef.current) {
-                beginExtractionStream(uploadResult.job_id);
-              }
-            }
-          })
-          .catch(() => {});
-      }
     };
     document.addEventListener("visibilitychange", onVisChange);
     return () => document.removeEventListener("visibilitychange", onVisChange);
-  });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -365,7 +398,7 @@ export function App() {
       minJawline?: number | null;
       customText?: string | null;
       ignoredRuleIds?: string[];
-    }
+    },
   ) => {
     setBuildingAlbum(true);
     setAlbumError(null);
@@ -379,7 +412,9 @@ export function App() {
             ? Math.max(1, minJawlineScore)
             : null;
       const customText =
-        override?.customText !== undefined ? override.customText : vibeQuery.trim() || null;
+        override?.customText !== undefined
+          ? override.customText
+          : vibeQuery.trim() || null;
       const nextIgnoredRuleIds = override?.ignoredRuleIds ?? ignoredRuleIds;
 
       const payload = {
@@ -400,7 +435,9 @@ export function App() {
       setAlbumResult(res);
       setScreen("album");
     } catch (err) {
-      setAlbumError(err instanceof Error ? err.message : "Could not load your photos.");
+      setAlbumError(
+        err instanceof Error ? err.message : "Could not load your photos.",
+      );
     } finally {
       setBuildingAlbum(false);
     }
@@ -420,7 +457,9 @@ export function App() {
       }
     } catch (err) {
       setIsProcessing(false);
-      setAlbumError(err instanceof Error ? err.message : "Could not load your photos.");
+      setAlbumError(
+        err instanceof Error ? err.message : "Could not load your photos.",
+      );
     }
   };
 
@@ -489,7 +528,11 @@ export function App() {
           setIsProcessing(false);
           if (state.status === "failed") {
             setStallStatus("error");
-            setAlbumError(state.error || state.message || "something went wrong on our side, try again");
+            setAlbumError(
+              state.error ||
+                state.message ||
+                "something went wrong on our side, try again",
+            );
           }
         } else if (pollTimerRef.current === null) {
           pollTimerRef.current = window.setInterval(() => {
@@ -556,13 +599,15 @@ export function App() {
               byId.set(f.frame_id, {
                 ...f,
                 url: resolveApiUrl(f.url),
-                thumbnail_url: f.thumbnail_url ? resolveApiUrl(f.thumbnail_url) : f.thumbnail_url,
+                thumbnail_url: f.thumbnail_url
+                  ? resolveApiUrl(f.thumbnail_url)
+                  : f.thumbnail_url,
               });
             }
             return Array.from(byId.values()).sort(
               (a, b) =>
                 (b.fire_score_data?.fire_score ?? b.quality_score) -
-                (a.fire_score_data?.fire_score ?? a.quality_score)
+                (a.fire_score_data?.fire_score ?? a.quality_score),
             );
           });
         }
@@ -600,7 +645,9 @@ export function App() {
           markProgressActivity(parsed);
           stopPolling();
           setIsProcessing(false);
-          setAlbumError(parsed.error || parsed.message || "we couldn't finish this video.");
+          setAlbumError(
+            parsed.error || parsed.message || "we couldn't finish this video.",
+          );
           return;
         } catch {
           // Fall through to polling
@@ -616,6 +663,9 @@ export function App() {
   useEffect(() => {
     if (!isProcessing || !uploadResult?.job_id) return;
     const jobId = uploadResult.job_id;
+    if (lastProgressTimestampRef.current === 0) {
+      lastProgressTimestampRef.current = Date.now();
+    }
     const timer = window.setInterval(() => {
       const idleMs = Date.now() - lastProgressTimestampRef.current;
       if (idleMs >= 90_000) {
@@ -630,6 +680,7 @@ export function App() {
       }
     }, 1000);
     return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- polling helper uses stable refs
   }, [isProcessing, uploadResult?.job_id]);
 
   const handleRetryExtraction = async () => {
@@ -645,7 +696,7 @@ export function App() {
     setAlbumError(null);
     setStallStatus("none");
     setIsProcessing(true);
-    lastProgressTimestampRef.current = Date.now();
+    lastProgressTimestampRef.current = 0;
     lastProgressSigRef.current = "";
     try {
       const initial = await retryExtraction(jobId, {
@@ -682,7 +733,11 @@ export function App() {
     abortRef.current = controller;
 
     try {
-      const result = await uploadVideo(file, (pct) => setUploadProgress(pct), controller.signal);
+      const result = await uploadVideo(
+        file,
+        (pct) => setUploadProgress(pct),
+        controller.signal,
+      );
       setUploadResult(result);
       setIsUploading(false);
       setIsProcessing(true);
@@ -702,7 +757,7 @@ export function App() {
       setUploadError(
         err instanceof Error
           ? err.message
-          : "server is waking up, retry in a moment"
+          : "server is waking up, retry in a moment",
       );
       if (backendStatus !== "ready") {
         setUploadError("server is waking up, retry in a moment");
@@ -741,7 +796,9 @@ export function App() {
       setScreen("vibe");
     } catch (err) {
       setUploadError(
-        err instanceof Error ? err.message : "Couldn't load the sample video right now."
+        err instanceof Error
+          ? err.message
+          : "Couldn't load the sample video right now.",
       );
     } finally {
       setLoadingDemo(false);
@@ -791,7 +848,9 @@ export function App() {
       resetFiltersToBest();
       setScreen("privacy");
     } catch (err) {
-      setPurgeFeedback(err instanceof Error ? err.message : "Could not delete stored files.");
+      setPurgeFeedback(
+        err instanceof Error ? err.message : "Could not delete stored files.",
+      );
     } finally {
       setPurging(false);
     }
@@ -866,188 +925,215 @@ export function App() {
             if (screen !== "upload") {
               setScreen("upload");
               window.setTimeout(() => {
-                document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" });
+                document
+                  .getElementById("how-it-works")
+                  ?.scrollIntoView({ behavior: "smooth" });
               }, 60);
             } else {
-              document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" });
+              document
+                .getElementById("how-it-works")
+                ?.scrollIntoView({ behavior: "smooth" });
             }
           }}
           onPrivacyClick={() => setScreen("privacy")}
           onTryDemoClick={() => void handleTryDemo()}
         />
 
-      <main className="main-stage">
-        {screen === "upload" && (
-          <UploadScreen
-            isUploading={isUploading}
-            uploadProgress={uploadProgress}
-            error={uploadError}
-            loadingDemo={loadingDemo}
-            backendStatus={backendStatus}
-            onRetryBackend={() => void pingBackendWakeup()}
-            onPickAndUpload={(file) => void handlePickAndUpload(file)}
-            onCancelUpload={() => void handleCancelUploadOrJob()}
-            onTryDemo={() => void handleTryDemo()}
-            onClearError={() => setUploadError(null)}
-          />
-        )}
-
-        {screen === "vibe" && (
-          <VibePickScreen
-            selectedVibeId={selectedVibeId}
-            customText={vibeQuery}
-            isCustomTextActive={userTypedText && vibeQuery.trim().length > 0}
-            isProcessing={isProcessing}
-            progress={extractionProgress}
-            liveFrames={liveFrames}
-            stallStatus={stallStatus}
-            buildingAlbum={buildingAlbum}
-            queuedAutoOpen={queuedAutoOpen}
-            error={albumError}
-            isAdvanced={isAdvanced}
-            onSelectVibe={applySimpleVibe}
-            onChangeCustomText={(txt) => {
-              setVibeQuery(txt);
-              setUserTypedText(txt.trim().length > 0);
-              setIgnoredRuleIds([]);
-            }}
-            onShowPhotos={handleShowPhotos}
-            onSkip={handleSkipVibe}
-            onTryAnotherVideo={resetAllWorkflow}
-            onRetryExtraction={() => void handleRetryExtraction()}
-            onTryDemo={() => void handleTryDemo()}
-            onOpenMoreOptions={() => setScreen("more_options")}
-          />
-        )}
-
-        {screen === "album" && albumResult && (
-          <AlbumViewScreen
-            albumResult={albumResult}
-            framesResult={framesResult}
-            extractionProgress={extractionProgress}
-            selectedPoses={selectedPoses}
-            selectedExpressions={selectedExpressions}
-            jawlineEnabled={jawlineEnabled}
-            minJawlineScore={minJawlineScore}
-            minFireScore={minFireScore}
-            vibeQuery={vibeQuery}
-            selectedVibeId={selectedVibeId}
-            isAdvanced={isAdvanced}
-            purging={purging}
-            onChangeVibe={() => setScreen("vibe")}
-            onNewVideo={resetAllWorkflow}
-            onDeleteEverythingNow={() => void handleDeleteEverythingNow()}
-            onRemoveParsedRule={(ruleId) => {
-              const next = Array.from(new Set([...ignoredRuleIds, ruleId]));
-              setIgnoredRuleIds(next);
-              const jobId = uploadResult?.job_id ?? albumResult.job_id;
-              void buildAlbumForJob(jobId, { ignoredRuleIds: next });
-            }}
-            onNotifyToast={showToast}
-          />
-        )}
-
-        {screen === "more_options" && framesResult && (
-          <Suspense fallback={null}>
-            <FilterSelectScreen
-            framesResult={framesResult}
-            poseLibraryCatalog={poseLibraryCatalog}
-            selectedPoses={selectedPoses}
-            selectedExpressions={selectedExpressions}
-            jawlineEnabled={jawlineEnabled}
-            minJawlineScore={minJawlineScore}
-            minFireScore={minFireScore}
-            strictness={strictness}
-            activePresetId={activePresetId}
-            vibeQuery={vibeQuery}
-            vibeSearching={vibeSearching}
-            vibeResult={vibeResult}
-            fireWeights={fireWeights}
-            rescoring={rescoring}
-            matchMode={matchMode}
-            albumLimit={albumLimit}
-            enforceDiversity={enforceDiversity}
-            buildingAlbum={buildingAlbum}
-            hasBuiltAlbum={albumResult !== null}
-            albumError={albumError}
-            onTogglePose={(key) =>
-              setSelectedPoses((prev) =>
-                prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-              )
-            }
-            onClearPoseKeys={(keys) => {
-              const s = new Set(keys);
-              setSelectedPoses((prev) => prev.filter((k) => !s.has(k)));
-            }}
-            onToggleExpression={(key) =>
-              setSelectedExpressions((prev) =>
-                prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-              )
-            }
-            onClearExpressions={() => setSelectedExpressions([])}
-            onToggleJawline={() => setJawlineEnabled((p) => !p)}
-            onChangeMinJawline={setMinJawlineScore}
-            onChangeMinFire={setMinFireScore}
-            onChangeStrictness={(v) =>
-              setAlbumMatchModeState((prev) => ({ ...prev, strictness: v, presetId: null }))
-            }
-            onApplyPreset={handleApplyPreset}
-            onChangeVibeQuery={setVibeQuery}
-            onRunVibeSearch={(text) => void handleRunVibeSearch(text)}
-            onChangeFireWeights={setFireWeights}
-            onApplyFireWeights={(w) => void handleApplyFireWeights(w)}
-            onChangeMatchMode={(mode) =>
-              setAlbumMatchModeState((prev) => ({ ...prev, mode, presetId: null }))
-            }
-            onChangeLimit={setAlbumLimit}
-            onChangeDiversity={setEnforceDiversity}
-            onBuildAlbum={() => uploadResult && void buildAlbumForJob(uploadResult.job_id)}
-            onResetAll={resetFiltersToBest}
-            onInspectFrame={(frame) => setInspectedFrame(frame)}
-            onUploadAnother={resetAllWorkflow}
-          />
-          </Suspense>
-        )}
-
-        {screen === "privacy" && (
-          <Suspense fallback={null}>
-            <PrivacyScreen
-              ageGateAccepted={ageGateAccepted}
-              purging={purging}
-              purgeFeedback={purgeFeedback}
-              onToggleAgeGate={setAgeGateAccepted}
-              onDeleteEverythingNow={() => void handleDeleteEverythingNow()}
-              onBackToUpload={() => setScreen(albumResult ? "album" : "upload")}
+        <main className="main-stage">
+          {screen === "upload" && (
+            <UploadScreen
+              isUploading={isUploading}
+              uploadProgress={uploadProgress}
+              error={uploadError}
+              loadingDemo={loadingDemo}
+              backendStatus={backendStatus}
+              onRetryBackend={() => void pingBackendWakeup()}
+              onPickAndUpload={(file) => void handlePickAndUpload(file)}
+              onCancelUpload={() => void handleCancelUploadOrJob()}
+              onTryDemo={() => void handleTryDemo()}
+              onClearError={() => setUploadError(null)}
             />
-          </Suspense>
+          )}
+
+          {screen === "vibe" && (
+            <VibePickScreen
+              selectedVibeId={selectedVibeId}
+              customText={vibeQuery}
+              isCustomTextActive={userTypedText && vibeQuery.trim().length > 0}
+              isProcessing={isProcessing}
+              progress={extractionProgress}
+              liveFrames={liveFrames}
+              stallStatus={stallStatus}
+              buildingAlbum={buildingAlbum}
+              queuedAutoOpen={queuedAutoOpen}
+              error={albumError}
+              isAdvanced={isAdvanced}
+              onSelectVibe={applySimpleVibe}
+              onChangeCustomText={(txt) => {
+                setVibeQuery(txt);
+                setUserTypedText(txt.trim().length > 0);
+                setIgnoredRuleIds([]);
+              }}
+              onShowPhotos={handleShowPhotos}
+              onSkip={handleSkipVibe}
+              onTryAnotherVideo={resetAllWorkflow}
+              onRetryExtraction={() => void handleRetryExtraction()}
+              onTryDemo={() => void handleTryDemo()}
+              onOpenMoreOptions={() => setScreen("more_options")}
+            />
+          )}
+
+          {screen === "album" && albumResult && (
+            <AlbumViewScreen
+              albumResult={albumResult}
+              framesResult={framesResult}
+              extractionProgress={extractionProgress}
+              selectedPoses={selectedPoses}
+              selectedExpressions={selectedExpressions}
+              jawlineEnabled={jawlineEnabled}
+              minJawlineScore={minJawlineScore}
+              minFireScore={minFireScore}
+              vibeQuery={vibeQuery}
+              selectedVibeId={selectedVibeId}
+              isAdvanced={isAdvanced}
+              purging={purging}
+              onChangeVibe={() => setScreen("vibe")}
+              onNewVideo={resetAllWorkflow}
+              onDeleteEverythingNow={() => void handleDeleteEverythingNow()}
+              onRemoveParsedRule={(ruleId) => {
+                const next = Array.from(new Set([...ignoredRuleIds, ruleId]));
+                setIgnoredRuleIds(next);
+                const jobId = uploadResult?.job_id ?? albumResult.job_id;
+                void buildAlbumForJob(jobId, { ignoredRuleIds: next });
+              }}
+              onNotifyToast={showToast}
+            />
+          )}
+
+          {screen === "more_options" && framesResult && (
+            <Suspense fallback={null}>
+              <FilterSelectScreen
+                framesResult={framesResult}
+                poseLibraryCatalog={poseLibraryCatalog}
+                selectedPoses={selectedPoses}
+                selectedExpressions={selectedExpressions}
+                jawlineEnabled={jawlineEnabled}
+                minJawlineScore={minJawlineScore}
+                minFireScore={minFireScore}
+                strictness={strictness}
+                activePresetId={activePresetId}
+                vibeQuery={vibeQuery}
+                vibeSearching={vibeSearching}
+                vibeResult={vibeResult}
+                fireWeights={fireWeights}
+                rescoring={rescoring}
+                matchMode={matchMode}
+                albumLimit={albumLimit}
+                enforceDiversity={enforceDiversity}
+                buildingAlbum={buildingAlbum}
+                hasBuiltAlbum={albumResult !== null}
+                albumError={albumError}
+                onTogglePose={(key) =>
+                  setSelectedPoses((prev) =>
+                    prev.includes(key)
+                      ? prev.filter((k) => k !== key)
+                      : [...prev, key],
+                  )
+                }
+                onClearPoseKeys={(keys) => {
+                  const s = new Set(keys);
+                  setSelectedPoses((prev) => prev.filter((k) => !s.has(k)));
+                }}
+                onToggleExpression={(key) =>
+                  setSelectedExpressions((prev) =>
+                    prev.includes(key)
+                      ? prev.filter((k) => k !== key)
+                      : [...prev, key],
+                  )
+                }
+                onClearExpressions={() => setSelectedExpressions([])}
+                onToggleJawline={() => setJawlineEnabled((p) => !p)}
+                onChangeMinJawline={setMinJawlineScore}
+                onChangeMinFire={setMinFireScore}
+                onChangeStrictness={(v) =>
+                  setAlbumMatchModeState((prev) => ({
+                    ...prev,
+                    strictness: v,
+                    presetId: null,
+                  }))
+                }
+                onApplyPreset={handleApplyPreset}
+                onChangeVibeQuery={setVibeQuery}
+                onRunVibeSearch={(text) => void handleRunVibeSearch(text)}
+                onChangeFireWeights={setFireWeights}
+                onApplyFireWeights={(w) => void handleApplyFireWeights(w)}
+                onChangeMatchMode={(mode) =>
+                  setAlbumMatchModeState((prev) => ({
+                    ...prev,
+                    mode,
+                    presetId: null,
+                  }))
+                }
+                onChangeLimit={setAlbumLimit}
+                onChangeDiversity={setEnforceDiversity}
+                onBuildAlbum={() =>
+                  uploadResult && void buildAlbumForJob(uploadResult.job_id)
+                }
+                onResetAll={resetFiltersToBest}
+                onInspectFrame={(frame) => setInspectedFrame(frame)}
+                onUploadAnother={resetAllWorkflow}
+              />
+            </Suspense>
+          )}
+
+          {screen === "privacy" && (
+            <Suspense fallback={null}>
+              <PrivacyScreen
+                ageGateAccepted={ageGateAccepted}
+                purging={purging}
+                purgeFeedback={purgeFeedback}
+                onToggleAgeGate={setAgeGateAccepted}
+                onDeleteEverythingNow={() => void handleDeleteEverythingNow()}
+                onBackToUpload={() =>
+                  setScreen(albumResult ? "album" : "upload")
+                }
+              />
+            </Suspense>
+          )}
+        </main>
+
+        <footer className="footer">
+          <span>fravi · ur video deletes automatically in 24h</span>
+          <div className="footer-links">
+            <button
+              type="button"
+              className="footer-link-btn"
+              onClick={() => setScreen("privacy")}
+            >
+              privacy
+            </button>
+            <button
+              type="button"
+              className="footer-link-btn"
+              onClick={() => setIsAdvanced((prev) => !prev)}
+            >
+              {isAdvanced ? "hide advanced" : "advanced"}
+            </button>
+          </div>
+        </footer>
+
+        <Suspense fallback={null}>
+          <FrameModal
+            frame={inspectedFrame}
+            onClose={() => setInspectedFrame(null)}
+          />
+        </Suspense>
+
+        {toastMessage && (
+          <div className="toast-pill" role="status" aria-live="polite">
+            {toastMessage}
+          </div>
         )}
-      </main>
-
-      <footer className="footer">
-        <span>fravi · ur video deletes automatically in 24h</span>
-        <div className="footer-links">
-          <button type="button" className="footer-link-btn" onClick={() => setScreen("privacy")}>
-            privacy
-          </button>
-          <button
-            type="button"
-            className="footer-link-btn"
-            onClick={() => setIsAdvanced((prev) => !prev)}
-          >
-            {isAdvanced ? "hide advanced" : "advanced"}
-          </button>
-        </div>
-      </footer>
-
-      <Suspense fallback={null}>
-        <FrameModal frame={inspectedFrame} onClose={() => setInspectedFrame(null)} />
-      </Suspense>
-
-      {toastMessage && (
-        <div className="toast-pill" role="status" aria-live="polite">
-          {toastMessage}
-        </div>
-      )}
       </div>
     </>
   );

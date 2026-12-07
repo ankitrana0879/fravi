@@ -37,7 +37,10 @@ const TAB_DEFS: Array<{ id: FilterCategoryTab; label: string }> = [
   { id: "custom_vibe", label: "Custom Vibe" },
 ];
 
-const WEIGHT_FIELDS: Array<{ key: keyof Omit<FireScoreWeights, "include_jawline">; label: string }> = [
+const WEIGHT_FIELDS: Array<{
+  key: keyof Omit<FireScoreWeights, "include_jawline">;
+  label: string;
+}> = [
   { key: "technical_quality", label: "Crispness" },
   { key: "composition", label: "Framing" },
   { key: "lighting", label: "Lighting" },
@@ -185,7 +188,9 @@ export function FilterSelectScreen({
   const minExprAppeal = (strictness / 100) * 75;
   const minVibeVal = 15 + (strictness / 100) * 40;
 
-  const vibeRankById = new Map((vibeResult?.ranked_frames ?? []).map((rf) => [rf.frame_id, rf]));
+  const vibeRankById = new Map(
+    (vibeResult?.ranked_frames ?? []).map((rf) => [rf.frame_id, rf]),
+  );
 
   const hasDiscreteSelections =
     selectedPoses.length > 0 ||
@@ -196,15 +201,24 @@ export function FilterSelectScreen({
   const previewFrames = keptFrames
     .map((frame) => {
       const poseScores = getFramePoseScores(frame);
-      const exprTags = new Set(frame.face_analysis?.main_face?.expression?.tags ?? []);
-      const exprAppeal = frame.face_analysis?.main_face?.expression?.expression_appeal_score ?? 0;
-      const jawScore = frame.face_analysis?.main_face?.jawline?.jawline_score ?? null;
-      const fireScore = frame.fire_score_data?.fire_score ?? frame.quality_score;
+      const exprTags = new Set(
+        frame.face_analysis?.main_face?.expression?.tags ?? [],
+      );
+      const exprAppeal =
+        frame.face_analysis?.main_face?.expression?.expression_appeal_score ??
+        0;
+      const jawScore =
+        frame.face_analysis?.main_face?.jawline?.jawline_score ?? null;
+      const fireScore =
+        frame.fire_score_data?.fire_score ?? frame.quality_score;
 
       const checks: Array<{ passed: boolean; score: number }> = [];
       for (const poseKey of selectedPoses) {
         const sc = poseScores.get(poseKey);
-        checks.push({ passed: sc !== undefined && sc >= minPoseConfPct, score: sc ?? 0 });
+        checks.push({
+          passed: sc !== undefined && sc >= minPoseConfPct,
+          score: sc ?? 0,
+        });
       }
       for (const exprKey of selectedExpressions) {
         checks.push({
@@ -223,7 +237,10 @@ export function FilterSelectScreen({
       }
       if (vibeQuery.trim() && vibeRankById.has(frame.frame_id)) {
         const vm = vibeRankById.get(frame.frame_id)!;
-        const vibePass = hasDiscreteSelections || strictness > 55 ? vm.vibe_score >= minVibeVal : true;
+        const vibePass =
+          hasDiscreteSelections || strictness > 55
+            ? vm.vibe_score >= minVibeVal
+            : true;
         checks.push({ passed: vibePass, score: vm.vibe_score });
       }
 
@@ -233,9 +250,14 @@ export function FilterSelectScreen({
       }
 
       const matched = checks.filter((c) => c.passed);
-      const passed = matchMode === "AND" ? matched.length === checks.length : matched.length > 0;
+      const passed =
+        matchMode === "AND"
+          ? matched.length === checks.length
+          : matched.length > 0;
       const avgFilter =
-        matched.length > 0 ? matched.reduce((acc, c) => acc + c.score, 0) / matched.length : 0;
+        matched.length > 0
+          ? matched.reduce((acc, c) => acc + c.score, 0) / matched.length
+          : 0;
       return { frame, passed, score: (avgFilter * fireScore) / 100 };
     })
     .filter((entry) => entry.passed)
@@ -251,7 +273,7 @@ export function FilterSelectScreen({
 
   // Unified catalog across all tabs for Search + "Recommended for ur video"
   const jawHighCount = keptFrames.filter(
-    (f) => (f.face_analysis?.main_face?.jawline?.jawline_score ?? 0) >= 60
+    (f) => (f.face_analysis?.main_face?.jawline?.jawline_score ?? 0) >= 60,
   ).length;
 
   const allSearchableChips: SearchableChip[] = [
@@ -319,13 +341,14 @@ export function FilterSelectScreen({
         (c) =>
           c.label.toLowerCase().includes(searchLower) ||
           c.key.toLowerCase().includes(searchLower) ||
-          c.category.toLowerCase().includes(searchLower)
+          c.category.toLowerCase().includes(searchLower),
       )
     : [];
 
   const isChipActive = (chip: SearchableChip): boolean => {
     if (chip.kind === "pose") return selectedPoses.includes(chip.key);
-    if (chip.kind === "expression") return selectedExpressions.includes(chip.key);
+    if (chip.kind === "expression")
+      return selectedExpressions.includes(chip.key);
     return jawlineEnabled;
   };
 
@@ -338,15 +361,19 @@ export function FilterSelectScreen({
   const tabCount = (tab: FilterCategoryTab): number => {
     switch (tab) {
       case "basic_poses":
-        return POSE_FILTER_OPTIONS.filter((o) => selectedPoses.includes(o.key)).length;
+        return POSE_FILTER_OPTIONS.filter((o) => selectedPoses.includes(o.key))
+          .length;
       case "hands":
-        return GESTURE_FILTER_OPTIONS.filter((o) => selectedPoses.includes(o.key)).length;
+        return GESTURE_FILTER_OPTIONS.filter((o) =>
+          selectedPoses.includes(o.key),
+        ).length;
       case "gym_fit":
-        return [...GYM_FIT_FILTER_OPTIONS, ...UPPER_BODY_FILTER_OPTIONS].filter((o) =>
-          selectedPoses.includes(o.key)
+        return [...GYM_FIT_FILTER_OPTIONS, ...UPPER_BODY_FILTER_OPTIONS].filter(
+          (o) => selectedPoses.includes(o.key),
         ).length;
       case "trending":
-        return poseLibraryCatalog.filter((i) => selectedPoses.includes(i.id)).length;
+        return poseLibraryCatalog.filter((i) => selectedPoses.includes(i.id))
+          .length;
       case "expressions":
         return selectedExpressions.length;
       case "jawline":
@@ -364,7 +391,10 @@ export function FilterSelectScreen({
     <div className="filter-workspace screen-enter">
       {/* Edge Case / Video Diagnostics Banner */}
       {edgeNotices.length > 0 && (
-        <section className="glass-card filter-panel-card" aria-label="Clip notices">
+        <section
+          className="glass-card filter-panel-card"
+          aria-label="Clip notices"
+        >
           {warnNotices.length > 0 && (
             <div className="conflict-card">
               <strong>👀 quick clip check:</strong>
@@ -373,12 +403,20 @@ export function FilterSelectScreen({
               ))}
               <div className="dock-row" style={{ marginTop: 4 }}>
                 {hasNoPeopleNotice && onUploadAnother && (
-                  <button type="button" className="btn-glow" onClick={onUploadAnother}>
+                  <button
+                    type="button"
+                    className="btn-glow"
+                    onClick={onUploadAnother}
+                  >
                     upload a clip w/ u in it 🎬
                   </button>
                 )}
                 {keptFrames.length === 0 && onRetryLowFps && (
-                  <button type="button" className="btn-glass" onClick={onRetryLowFps}>
+                  <button
+                    type="button"
+                    className="btn-glass"
+                    onClick={onRetryLowFps}
+                  >
                     retry @ 2 fps ⚡
                   </button>
                 )}
@@ -389,7 +427,10 @@ export function FilterSelectScreen({
           {infoNotices.length > 0 && (
             <div className="sticker-row">
               {infoNotices.map((n) => (
-                <span key={n.code} className="sticker-badge sticker-badge--warm">
+                <span
+                  key={n.code}
+                  className="sticker-badge sticker-badge--warm"
+                >
                   {n.message}
                 </span>
               ))}
@@ -402,7 +443,10 @@ export function FilterSelectScreen({
       <section className="glass-card stats-strip">
         <div>
           <div className="sticker-row">
-            <span className="sticker-badge sticker-badge--mint live-count-pill" aria-live="polite">
+            <span
+              className="sticker-badge sticker-badge--mint live-count-pill"
+              aria-live="polite"
+            >
               🎯 {previewFrames.length} / {keptFrames.length} matching frames
             </span>
             <span className="sticker-badge sticker-badge--warm">
@@ -410,7 +454,8 @@ export function FilterSelectScreen({
             </span>
           </div>
           <p className="screen-subtitle" style={{ marginTop: 6 }}>
-            Tap presets, search tags, or stack filters — updates live with zero re-processing.
+            Tap presets, search tags, or stack filters — updates live with zero
+            re-processing.
           </p>
         </div>
 
@@ -422,9 +467,14 @@ export function FilterSelectScreen({
       </section>
 
       {/* One-Tap Presets Row */}
-      <section className="glass-card filter-panel-card" aria-label="One-tap vibe presets">
+      <section
+        className="glass-card filter-panel-card"
+        aria-label="One-tap vibe presets"
+      >
         <div className="dock-row" style={{ justifyContent: "space-between" }}>
-          <strong style={{ fontFamily: "var(--font-display)", fontSize: "0.95rem" }}>
+          <strong
+            style={{ fontFamily: "var(--font-display)", fontSize: "0.95rem" }}
+          >
             ✨ one-tap presets
           </strong>
           <span className="file-selected-size">tap to auto-fill filters</span>
@@ -446,9 +496,14 @@ export function FilterSelectScreen({
 
       {/* Recommended for ur video Row */}
       {recommendedChips.length > 0 && (
-        <section className="glass-card filter-panel-card" aria-label="Recommended for your video">
+        <section
+          className="glass-card filter-panel-card"
+          aria-label="Recommended for your video"
+        >
           <div className="dock-row" style={{ justifyContent: "space-between" }}>
-            <strong style={{ fontFamily: "var(--font-display)", fontSize: "0.95rem" }}>
+            <strong
+              style={{ fontFamily: "var(--font-display)", fontSize: "0.95rem" }}
+            >
               🔮 recommended for ur video
             </strong>
             <span className="file-selected-size">top detected signals</span>
@@ -499,18 +554,27 @@ export function FilterSelectScreen({
 
       {/* Conditional Search Results OR 7 Tabbed Categories */}
       {searchLower ? (
-        <section className="glass-card filter-panel-card" aria-label="Matching filter tags">
+        <section
+          className="glass-card filter-panel-card"
+          aria-label="Matching filter tags"
+        >
           <div className="dock-row" style={{ justifyContent: "space-between" }}>
             <strong style={{ fontFamily: "var(--font-display)" }}>
-              search results for &ldquo;{filterSearch.trim()}&rdquo; ({searchMatches.length})
+              search results for &ldquo;{filterSearch.trim()}&rdquo; (
+              {searchMatches.length})
             </strong>
-            <button type="button" className="btn-glass" onClick={() => setFilterSearch("")}>
+            <button
+              type="button"
+              className="btn-glass"
+              onClick={() => setFilterSearch("")}
+            >
               back to tabs
             </button>
           </div>
           {searchMatches.length === 0 ? (
             <span className="screen-subtitle">
-              no tag matches that — try Custom Vibe below to search with plain words ✨
+              no tag matches that — try Custom Vibe below to search with plain
+              words ✨
             </span>
           ) : (
             <div className="filter-pills-wrap">
@@ -535,7 +599,11 @@ export function FilterSelectScreen({
         </section>
       ) : (
         <>
-          <nav className="category-tabs-scroll" role="tablist" aria-label="Filter categories">
+          <nav
+            className="category-tabs-scroll"
+            role="tablist"
+            aria-label="Filter categories"
+          >
             {TAB_DEFS.map((tab) => {
               const cnt = tabCount(tab.id);
               return (
@@ -566,7 +634,9 @@ export function FilterSelectScreen({
                     className={`filter-pill ${
                       tabCount("basic_poses") === 0 ? "filter-pill--active" : ""
                     }`}
-                    onClick={() => onClearPoseKeys(POSE_FILTER_OPTIONS.map((o) => o.key))}
+                    onClick={() =>
+                      onClearPoseKeys(POSE_FILTER_OPTIONS.map((o) => o.key))
+                    }
                   >
                     all angles ({keptFrames.length})
                   </button>
@@ -576,7 +646,9 @@ export function FilterSelectScreen({
                       type="button"
                       aria-pressed={selectedPoses.includes(opt.key)}
                       className={`filter-pill ${
-                        selectedPoses.includes(opt.key) ? "filter-pill--active" : ""
+                        selectedPoses.includes(opt.key)
+                          ? "filter-pill--active"
+                          : ""
                       }`}
                       onClick={() => onTogglePose(opt.key)}
                     >
@@ -599,7 +671,9 @@ export function FilterSelectScreen({
                   <button
                     type="button"
                     className={`filter-pill ${tabCount("hands") === 0 ? "filter-pill--active" : ""}`}
-                    onClick={() => onClearPoseKeys(GESTURE_FILTER_OPTIONS.map((o) => o.key))}
+                    onClick={() =>
+                      onClearPoseKeys(GESTURE_FILTER_OPTIONS.map((o) => o.key))
+                    }
                   >
                     all hand gestures ({keptFrames.length})
                   </button>
@@ -609,7 +683,9 @@ export function FilterSelectScreen({
                       type="button"
                       aria-pressed={selectedPoses.includes(opt.key)}
                       className={`filter-pill ${
-                        selectedPoses.includes(opt.key) ? "filter-pill--active" : ""
+                        selectedPoses.includes(opt.key)
+                          ? "filter-pill--active"
+                          : ""
                       }`}
                       onClick={() => onTogglePose(opt.key)}
                     >
@@ -626,7 +702,8 @@ export function FilterSelectScreen({
             {activeTab === "gym_fit" && (
               <>
                 <span className="screen-subtitle">
-                  Angles &amp; side-lighting that show off your hard work — body-positive always 💪
+                  Angles &amp; side-lighting that show off your hard work —
+                  body-positive always 💪
                 </span>
                 <div className="setting-label">Physique Poses</div>
                 <div className="filter-pills-wrap">
@@ -636,7 +713,9 @@ export function FilterSelectScreen({
                       type="button"
                       aria-pressed={selectedPoses.includes(opt.key)}
                       className={`filter-pill ${
-                        selectedPoses.includes(opt.key) ? "filter-pill--active" : ""
+                        selectedPoses.includes(opt.key)
+                          ? "filter-pill--active"
+                          : ""
                       }`}
                       onClick={() => onTogglePose(opt.key)}
                     >
@@ -648,7 +727,9 @@ export function FilterSelectScreen({
                   ))}
                 </div>
 
-                <div className="setting-label">Upper-Body Lighting &amp; Definition</div>
+                <div className="setting-label">
+                  Upper-Body Lighting &amp; Definition
+                </div>
                 <div className="filter-pills-wrap">
                   {UPPER_BODY_FILTER_OPTIONS.map((opt) => (
                     <button
@@ -656,7 +737,9 @@ export function FilterSelectScreen({
                       type="button"
                       aria-pressed={selectedPoses.includes(opt.key)}
                       className={`filter-pill ${
-                        selectedPoses.includes(opt.key) ? "filter-pill--active" : ""
+                        selectedPoses.includes(opt.key)
+                          ? "filter-pill--active"
+                          : ""
                       }`}
                       onClick={() => onTogglePose(opt.key)}
                     >
@@ -673,7 +756,8 @@ export function FilterSelectScreen({
             {activeTab === "trending" && (
               <>
                 <span className="screen-subtitle">
-                  Trending TikTok / IG pose catalog powered by <code>pose_library.json</code>.
+                  Trending TikTok / IG pose catalog powered by{" "}
+                  <code>pose_library.json</code>.
                 </span>
                 <div className="filter-pills-wrap">
                   <button
@@ -681,7 +765,9 @@ export function FilterSelectScreen({
                     className={`filter-pill ${
                       tabCount("trending") === 0 ? "filter-pill--active" : ""
                     }`}
-                    onClick={() => onClearPoseKeys(poseLibraryCatalog.map((i) => i.id))}
+                    onClick={() =>
+                      onClearPoseKeys(poseLibraryCatalog.map((i) => i.id))
+                    }
                   >
                     all trending poses ({keptFrames.length})
                   </button>
@@ -692,7 +778,9 @@ export function FilterSelectScreen({
                       title={item.description}
                       aria-pressed={selectedPoses.includes(item.id)}
                       className={`filter-pill ${
-                        selectedPoses.includes(item.id) ? "filter-pill--active" : ""
+                        selectedPoses.includes(item.id)
+                          ? "filter-pill--active"
+                          : ""
                       }`}
                       onClick={() => onTogglePose(item.id)}
                     >
@@ -709,13 +797,16 @@ export function FilterSelectScreen({
             {activeTab === "expressions" && (
               <>
                 <span className="screen-subtitle">
-                  Pick the mood — genuine laughs, soft smiles, smirk, or locked-in model face.
+                  Pick the mood — genuine laughs, soft smiles, smirk, or
+                  locked-in model face.
                 </span>
                 <div className="filter-pills-wrap">
                   <button
                     type="button"
                     className={`filter-pill ${
-                      selectedExpressions.length === 0 ? "filter-pill--active" : ""
+                      selectedExpressions.length === 0
+                        ? "filter-pill--active"
+                        : ""
                     }`}
                     onClick={onClearExpressions}
                   >
@@ -727,12 +818,16 @@ export function FilterSelectScreen({
                       type="button"
                       aria-pressed={selectedExpressions.includes(opt.key)}
                       className={`filter-pill ${
-                        selectedExpressions.includes(opt.key) ? "filter-pill--active" : ""
+                        selectedExpressions.includes(opt.key)
+                          ? "filter-pill--active"
+                          : ""
                       }`}
                       onClick={() => onToggleExpression(opt.key)}
                     >
                       <span>{opt.label}</span>
-                      <span className="filter-pill-count">{expressionCounts[opt.key] ?? 0}</span>
+                      <span className="filter-pill-count">
+                        {expressionCounts[opt.key] ?? 0}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -741,7 +836,10 @@ export function FilterSelectScreen({
 
             {activeTab === "jawline" && (
               <>
-                <div className="dock-row" style={{ justifyContent: "space-between" }}>
+                <div
+                  className="dock-row"
+                  style={{ justifyContent: "space-between" }}
+                >
                   <button
                     type="button"
                     aria-pressed={jawlineEnabled}
@@ -757,8 +855,9 @@ export function FilterSelectScreen({
                   )}
                 </div>
                 <span className="screen-subtitle">
-                  Shows which frames catch the sharpest jaw angle &amp; side-shadow lighting —
-                  strictly measuring camera angle and lighting, never worth.
+                  Shows which frames catch the sharpest jaw angle &amp;
+                  side-shadow lighting — strictly measuring camera angle and
+                  lighting, never worth.
                 </span>
                 {jawlineEnabled && (
                   <div className="slider-field">
@@ -769,7 +868,9 @@ export function FilterSelectScreen({
                       max={100}
                       step={5}
                       value={minJawlineScore}
-                      onChange={(e) => onChangeMinJawline(Number(e.target.value))}
+                      onChange={(e) =>
+                        onChangeMinJawline(Number(e.target.value))
+                      }
                       className="range-slider"
                     />
                     <span className="range-val">{minJawlineScore}/100</span>
@@ -781,8 +882,8 @@ export function FilterSelectScreen({
             {activeTab === "custom_vibe" && (
               <>
                 <span className="screen-subtitle">
-                  Type literally any aesthetic — CLIP + our vibe translator match frames
-                  semantically.
+                  Type literally any aesthetic — CLIP + our vibe translator
+                  match frames semantically.
                 </span>
                 <form
                   className="vibe-form"
@@ -823,24 +924,44 @@ export function FilterSelectScreen({
                 </div>
 
                 {vibeResult && (
-                  <div className="glass-subcard" style={{ padding: "10px 12px", fontSize: "0.8rem" }}>
+                  <div
+                    className="glass-subcard"
+                    style={{ padding: "10px 12px", fontSize: "0.8rem" }}
+                  >
                     <strong>✨ {vibeResult.translation.summary}</strong>
                   </div>
                 )}
 
-                <div style={{ borderTop: "1px solid var(--border-glass)", paddingTop: 10 }}>
+                <div
+                  style={{
+                    borderTop: "1px solid var(--border-glass)",
+                    paddingTop: 10,
+                  }}
+                >
                   <button
                     type="button"
                     className="btn-glass"
                     onClick={() => setShowWeightsTuner((prev) => !prev)}
                   >
                     <SlidersHorizontal size={14} />
-                    {showWeightsTuner ? "hide fire score weights" : "tune fire score weights 🔥"}
+                    {showWeightsTuner
+                      ? "hide fire score weights"
+                      : "tune fire score weights 🔥"}
                   </button>
 
                   {showWeightsTuner && (
-                    <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-                      <label className="filter-pill" style={{ width: "fit-content" }}>
+                    <div
+                      style={{
+                        marginTop: 12,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 10,
+                      }}
+                    >
+                      <label
+                        className="filter-pill"
+                        style={{ width: "fit-content" }}
+                      >
                         <input
                           type="checkbox"
                           checked={fireWeights.include_jawline}
@@ -872,7 +993,9 @@ export function FilterSelectScreen({
                               }
                               className="range-slider"
                             />
-                            <span className="range-val">{Math.round(fireWeights[key] * 100)}%</span>
+                            <span className="range-val">
+                              {Math.round(fireWeights[key] * 100)}%
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -890,7 +1013,9 @@ export function FilterSelectScreen({
                           type="button"
                           className="btn-glass"
                           disabled={rescoring}
-                          onClick={() => onApplyFireWeights(DEFAULT_FIRE_WEIGHTS)}
+                          onClick={() =>
+                            onApplyFireWeights(DEFAULT_FIRE_WEIGHTS)
+                          }
                         >
                           reset defaults
                         </button>
@@ -905,7 +1030,10 @@ export function FilterSelectScreen({
       )}
 
       {/* Unified Album Builder Dock */}
-      <section className="glass-card album-dock" aria-label="Build album controls">
+      <section
+        className="glass-card album-dock"
+        aria-label="Build album controls"
+      >
         {hasAnyFilter && (
           <div className="filter-pills-wrap">
             {selectedPoses.map((key) => (
@@ -1048,7 +1176,10 @@ export function FilterSelectScreen({
       </section>
 
       {/* Live Preview Grid */}
-      <section className="glass-card filter-panel-card" aria-label="Live matching preview">
+      <section
+        className="glass-card filter-panel-card"
+        aria-label="Live matching preview"
+      >
         <div className="dock-row" style={{ justifyContent: "space-between" }}>
           <strong style={{ fontFamily: "var(--font-display)" }}>
             live preview · {previewFrames.length} matching frames
@@ -1070,18 +1201,29 @@ export function FilterSelectScreen({
             </span>
             <div className="dock-row" style={{ justifyContent: "center" }}>
               {onRetryLowFps && (
-                <button type="button" className="btn-glass" onClick={onRetryLowFps}>
+                <button
+                  type="button"
+                  className="btn-glass"
+                  onClick={onRetryLowFps}
+                >
                   retry @ 2 fps ⚡
                 </button>
               )}
               {onUploadAnother && (
-                <button type="button" className="btn-glow" onClick={onUploadAnother}>
+                <button
+                  type="button"
+                  className="btn-glow"
+                  onClick={onUploadAnother}
+                >
                   upload another clip 🎬
                 </button>
               )}
             </div>
             {fallbackRawFrames.length > 0 && (
-              <div className="frames-grid" style={{ width: "100%", marginTop: 10 }}>
+              <div
+                className="frames-grid"
+                style={{ width: "100%", marginTop: 10 }}
+              >
                 {fallbackRawFrames.map((frame) => (
                   <button
                     key={`fallback-${frame.frame_id}`}
@@ -1116,7 +1258,8 @@ export function FilterSelectScreen({
               none of the frames hit every filter at once 😅
             </p>
             <span className="screen-subtitle">
-              try sliding Strictness left, switching to ANY (OR) mode, or lowering a threshold!
+              try sliding Strictness left, switching to ANY (OR) mode, or
+              lowering a threshold!
             </span>
           </div>
         ) : (
@@ -1142,14 +1285,23 @@ export function FilterSelectScreen({
                       loading="lazy"
                     />
                     <span className="frame-score-sticker">
-                      🔥 {Math.round(frame.fire_score_data?.fire_score ?? frame.quality_score)}
+                      🔥{" "}
+                      {Math.round(
+                        frame.fire_score_data?.fire_score ??
+                          frame.quality_score,
+                      )}
                     </span>
                   </div>
                   <div className="frame-card-body">
                     <div className="frame-card-meta">
                       <span>{frame.timestamp_seconds.toFixed(2)}s</span>
                       {frame.face_analysis?.main_face?.jawline && (
-                        <span>Jaw {Math.round(frame.face_analysis.main_face.jawline.jawline_score)}</span>
+                        <span>
+                          Jaw{" "}
+                          {Math.round(
+                            frame.face_analysis.main_face.jawline.jawline_score,
+                          )}
+                        </span>
                       )}
                     </div>
                     {tags.length > 0 && (

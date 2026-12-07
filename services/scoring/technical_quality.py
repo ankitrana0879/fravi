@@ -148,7 +148,7 @@ def _score_exposure(gray: np.ndarray) -> tuple[float, str, float]:
 
     # Ideal mean luminance centered around 128; smooth penalty as it approaches 0 or 255.
     center_penalty = abs(mean_luma - 128.0) / 128.0
-    luma_score = max(0.0, 1.0 - (center_penalty ** 1.6))
+    luma_score = max(0.0, 1.0 - (center_penalty**1.6))
 
     clip_penalty = max(dark_clip, bright_clip)
     clip_score = max(0.0, 1.0 - max(0.0, (clip_penalty - 0.08) / 0.52))
@@ -440,11 +440,11 @@ def filter_and_cluster_frames(
 
     breakdown: dict[str, int] = {}
     kept_scores: list[float] = []
-    for item in assessments.values():
-        if item.kept:
-            kept_scores.append(item.quality_score)
-        elif item.discard_reason:
-            breakdown[item.discard_reason] = breakdown.get(item.discard_reason, 0) + 1
+    for assessment in assessments.values():
+        if assessment.kept:
+            kept_scores.append(assessment.quality_score)
+        elif assessment.discard_reason:
+            breakdown[assessment.discard_reason] = breakdown.get(assessment.discard_reason, 0) + 1
 
     kept_count = len(kept_scores)
     summary = QualityFilterSummary(

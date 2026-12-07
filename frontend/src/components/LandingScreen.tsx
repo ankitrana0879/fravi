@@ -1,4 +1,10 @@
-import { ArrowRight, Play, SlidersHorizontal, Sparkles, UploadCloud } from "lucide-react";
+import {
+  ArrowRight,
+  Play,
+  SlidersHorizontal,
+  Sparkles,
+  UploadCloud,
+} from "lucide-react";
 
 interface LandingScreenProps {
   onStart: () => void;
@@ -81,12 +87,14 @@ export function LandingScreen({
             </div>
 
             <h1 className="landing-headline">
-              stop pausing 400 times for <span className="gradient-text">one fire screenshot</span>
+              stop pausing 400 times for{" "}
+              <span className="gradient-text">one fire screenshot</span>
             </h1>
 
             <p className="landing-sub">
-              Drop any raw clip and let Fravi pull native-res frames, score poses &amp; lighting,
-              and curate a diverse album of your best angles — in seconds.
+              Drop any raw clip and let Fravi pull native-res frames, score
+              poses &amp; lighting, and curate a diverse album of your best
+              angles — in seconds.
             </p>
 
             <div className="landing-actions">
@@ -97,7 +105,9 @@ export function LandingScreen({
                 onClick={onTryDemo}
               >
                 <Play size={16} fill="currentColor" />
-                {loadingDemo ? "loading demo bangers…" : "try demo ⚡ (instant results)"}
+                {loadingDemo
+                  ? "loading demo bangers…"
+                  : "try demo ⚡ (instant results)"}
               </button>
 
               <button type="button" className="btn-glass" onClick={onStart}>
@@ -107,7 +117,11 @@ export function LandingScreen({
               </button>
 
               {hasExistingJob && (
-                <button type="button" className="btn-glass" onClick={onResumeFilters}>
+                <button
+                  type="button"
+                  className="btn-glass"
+                  onClick={onResumeFilters}
+                >
                   back to my frames 🔥
                 </button>
               )}
@@ -120,8 +134,8 @@ export function LandingScreen({
             )}
 
             <span className="landing-note">
-              🔒 ur video stays private · 13+ only · zero biometric templates stored · auto-deletes
-              after 24h
+              🔒 ur video stays private · 13+ only · zero biometric templates
+              stored · auto-deletes after 24h
             </span>
           </div>
 
@@ -133,8 +147,12 @@ export function LandingScreen({
             <div className="hero-mock-card hero-mock-card--front">
               <div className="hero-scan-beam" />
               <div className="hero-mock-top">
-                <span className="sticker-badge sticker-badge--mint">🎯 native 1080p</span>
-                <span className="sticker-badge sticker-badge--amber">🔥 96</span>
+                <span className="sticker-badge sticker-badge--mint">
+                  🎯 native 1080p
+                </span>
+                <span className="sticker-badge sticker-badge--amber">
+                  🔥 96
+                </span>
               </div>
               <div className="hero-mock-silhouette" />
               <div className="hero-mock-bottom">
@@ -148,22 +166,35 @@ export function LandingScreen({
       </section>
 
       {/* Short How-It-Works 3-Step Flow */}
-      <section className="glass-card how-it-works-section" aria-label="How Fravi works">
+      <section
+        className="glass-card how-it-works-section"
+        aria-label="How Fravi works"
+      >
         <div className="dock-row" style={{ justifyContent: "space-between" }}>
-          <strong style={{ fontFamily: "var(--font-display)", fontSize: "1.02rem" }}>
+          <strong
+            style={{ fontFamily: "var(--font-display)", fontSize: "1.02rem" }}
+          >
             ⚡ how it works
           </strong>
-          <span className="file-selected-size">upload → we analyze → get ur album</span>
+          <span className="file-selected-size">
+            upload → we analyze → get ur album
+          </span>
         </div>
 
         <div className="how-steps-grid">
           {HOW_IT_WORKS_STEPS.map((item, idx) => (
             <article key={item.step} className="glass-subcard how-step-card">
-              <div className="dock-row" style={{ justifyContent: "space-between" }}>
+              <div
+                className="dock-row"
+                style={{ justifyContent: "space-between" }}
+              >
                 <span className="how-step-num">{item.step}</span>
                 <span style={{ fontSize: "1.35rem" }}>{item.emoji}</span>
               </div>
-              <h2 className="bento-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <h2
+                className="bento-title"
+                style={{ display: "flex", alignItems: "center", gap: 6 }}
+              >
                 {idx === 0 && <UploadCloud size={15} color="#ffb347" />}
                 {idx === 1 && <SlidersHorizontal size={15} color="#ff6b4a" />}
                 {idx === 2 && <Sparkles size={15} color="#ff2f3a" />}

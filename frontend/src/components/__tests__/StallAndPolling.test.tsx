@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { VibePickScreen } from "../VibePickScreen";
 import App from "../../App";
 import * as client from "../../api/client";
@@ -26,15 +32,17 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
         selectedVibeId="best"
         customText=""
         isProcessing={true}
-        progress={{
-          job_id: "job1",
-          status: "analyzing_batch",
-          progress: 42,
-          message: "analyzing 4 frames…",
-          frames_extracted: 4,
-          sample_fps: 2,
-          image_format: "jpg",
-        } as unknown as ExtractionProgressResponse}
+        progress={
+          {
+            job_id: "job1",
+            status: "analyzing_batch",
+            progress: 42,
+            message: "analyzing 4 frames…",
+            frames_extracted: 4,
+            sample_fps: 2,
+            image_format: "jpg",
+          } as unknown as ExtractionProgressResponse
+        }
         liveFrames={[
           {
             frame_id: "f1",
@@ -60,11 +68,13 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
         onSkip={vi.fn()}
         onTryAnotherVideo={vi.fn()}
         onOpenMoreOptions={vi.fn()}
-      />
+      />,
     );
 
     expect(screen.getByText("42%")).toBeTruthy();
-    expect(screen.getByText("taking longer than usual, hang tight…")).toBeTruthy();
+    expect(
+      screen.getByText("taking longer than usual, hang tight…"),
+    ).toBeTruthy();
     const filled = container.querySelectorAll(".film-frame-slot--filled");
     const stalled = container.querySelectorAll(".film-frame-slot--stalled");
     expect(filled.length).toBe(1);
@@ -80,15 +90,17 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
         selectedVibeId="best"
         customText=""
         isProcessing={false}
-        progress={{
-          job_id: "job1",
-          status: "failed",
-          progress: 6,
-          message: "failed",
-          frames_extracted: 0,
-          sample_fps: 2,
-          image_format: "jpg",
-        } as unknown as ExtractionProgressResponse}
+        progress={
+          {
+            job_id: "job1",
+            status: "failed",
+            progress: 6,
+            message: "failed",
+            frames_extracted: 0,
+            sample_fps: 2,
+            image_format: "jpg",
+          } as unknown as ExtractionProgressResponse
+        }
         stallStatus="error"
         buildingAlbum={false}
         queuedAutoOpen={false}
@@ -102,7 +114,7 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
         onRetryExtraction={onRetry}
         onTryDemo={onDemo}
         onOpenMoreOptions={vi.fn()}
-      />
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "try again" }));
@@ -129,10 +141,13 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
         onRetryExtraction={onRetry}
         onTryDemo={onDemo}
         onOpenMoreOptions={vi.fn()}
-      />
+      />,
     );
 
-    expect(screen.getAllByText(/something went wrong on our side, try again/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/something went wrong on our side, try again/i)
+        .length,
+    ).toBeGreaterThan(0);
   });
 
   it("falls back to polling when SSE fails and completes end to end", async () => {
@@ -264,8 +279,12 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
     } as unknown as AlbumResponse);
 
     render(<App />);
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", { type: "video/mp4" });
+    const input = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", {
+      type: "video/mp4",
+    });
 
     await act(async () => {
       fireEvent.change(input, { target: { files: [file] } });
@@ -341,8 +360,12 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
       .mockRejectedValue(new Error("503 Service Unavailable"));
 
     render(<App />);
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", { type: "video/mp4" });
+    const input = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", {
+      type: "video/mp4",
+    });
 
     await act(async () => {
       fireEvent.change(input, { target: { files: [file] } });
@@ -367,9 +390,14 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
     }
 
     expect(screen.queryByText(/waking up the server/i)).toBeNull();
-    expect(screen.getAllByText(/something went wrong on our side, try again/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/something went wrong on our side, try again/i)
+        .length,
+    ).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "try again" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "use demo instead" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "use demo instead" }),
+    ).toBeTruthy();
   });
 
   it("triggers 30s slow notice and 90s timeout error when progress freezes", async () => {
@@ -420,8 +448,12 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
     vi.spyOn(client, "cancelExtraction").mockResolvedValue(frozenState);
 
     render(<App />);
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", { type: "video/mp4" });
+    const input = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", {
+      type: "video/mp4",
+    });
 
     await act(async () => {
       fireEvent.change(input, { target: { files: [file] } });
@@ -433,11 +465,16 @@ describe("Stall detector, honest film-strip, and polling fallback", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(35_000);
     });
-    expect(screen.getByText("taking longer than usual, hang tight…")).toBeTruthy();
+    expect(
+      screen.getByText("taking longer than usual, hang tight…"),
+    ).toBeTruthy();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getAllByText(/something went wrong on our side, try again/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/something went wrong on our side, try again/i)
+        .length,
+    ).toBeGreaterThan(0);
   });
 });

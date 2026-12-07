@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.routes import privacy as privacy_route
+
 from backend.tests.test_api import _generate_test_video, _patch_storage, client
 from services.privacy import (
     BODY_GUARDRAIL_COPY,

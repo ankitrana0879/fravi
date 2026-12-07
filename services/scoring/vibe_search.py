@@ -265,9 +265,7 @@ def _call_llm_for_vibe(vibe: str) -> dict[str, Any] | None:
             resp = httpx.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}",
                 json={
-                    "contents": [
-                        {"parts": [{"text": f"{system_prompt}\n\nTranslate this vibe: {vibe}"}]}
-                    ],
+                    "contents": [{"parts": [{"text": f"{system_prompt}\n\nTranslate this vibe: {vibe}"}]}],
                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
                 },
                 timeout=8.0,
@@ -288,7 +286,9 @@ def _sanitize_weights(raw_w: dict[str, Any] | None) -> FireScoreWeights:
         return FireScoreWeights()
     defaults = FireScoreWeights()
     return FireScoreWeights(
-        technical_quality=max(0.0, min(1.0, float(raw_w.get("technical_quality", defaults.technical_quality)))),
+        technical_quality=max(
+            0.0, min(1.0, float(raw_w.get("technical_quality", defaults.technical_quality)))
+        ),
         composition=max(0.0, min(1.0, float(raw_w.get("composition", defaults.composition)))),
         lighting=max(0.0, min(1.0, float(raw_w.get("lighting", defaults.lighting)))),
         expression=max(0.0, min(1.0, float(raw_w.get("expression", defaults.expression)))),
@@ -322,7 +322,9 @@ def translate_vibe_to_weights(vibe: str, use_llm: bool = True) -> VibeTranslatio
                     str(x) for x in llm_data.get("preferred_gesture_keys", []) if x in _VALID_GESTURE_KEYS
                 ],
                 preferred_upper_body_keys=[
-                    str(x) for x in llm_data.get("preferred_upper_body_keys", []) if x in _VALID_UPPER_BODY_KEYS
+                    str(x)
+                    for x in llm_data.get("preferred_upper_body_keys", [])
+                    if x in _VALID_UPPER_BODY_KEYS
                 ],
                 preferred_gym_fit_keys=[
                     str(x) for x in llm_data.get("preferred_gym_fit_keys", []) if x in _VALID_GYM_FIT_KEYS
@@ -333,7 +335,10 @@ def translate_vibe_to_weights(vibe: str, use_llm: bool = True) -> VibeTranslatio
 
     # Deterministic keyword + semantic profile matching fallback
     for needle, profile in _PRESET_VIBE_PROFILES.items():
-        if needle in lower or (needle == "arms" and any(w in lower for w in ("bicep", "gym", "muscle", "defined", "jawline", "jaw"))):
+        if needle in lower or (
+            needle == "arms"
+            and any(w in lower for w in ("bicep", "gym", "muscle", "defined", "jawline", "jaw"))
+        ):
             weights = profile["fire_weights"]
             if "jaw" in lower:
                 weights = FireScoreWeights(

@@ -9,14 +9,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
-
 from app import config
 from app.main import app
 from app.routes import albums as albums_route
 from app.routes import extract as extract_route
 from app.routes import health as health_route
 from app.routes import upload as upload_route
+from fastapi.testclient import TestClient
+
 from services.extraction import read_image_dimensions
 
 client = TestClient(app)
@@ -47,7 +47,13 @@ def _generate_clip(path: Path, *, width: int, height: int, luma: int) -> None:
         frame = np.full((height, width, 3), luma, dtype=np.uint8)
         cx = int(width * 0.5) + (i % 5) * 4
         cy = int(height * 0.4)
-        cv2.circle(frame, (cx, cy), max(18, min(width, height) // 10), (min(255, luma + 60), min(255, luma + 45), min(255, luma + 35)), -1)
+        cv2.circle(
+            frame,
+            (cx, cy),
+            max(18, min(width, height) // 10),
+            (min(255, luma + 60), min(255, luma + 45), min(255, luma + 35)),
+            -1,
+        )
         writer.write(frame)
     writer.release()
 
@@ -179,4 +185,3 @@ def test_five_consecutive_videos_unlimited_and_no_auth(
             json={"sample_fps": 2.0, "image_format": "jpg"},
         )
         assert ext.status_code == 202
-

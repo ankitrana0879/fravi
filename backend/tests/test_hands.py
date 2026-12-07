@@ -54,11 +54,33 @@ def _make_face() -> FaceAnalysisResult:
     lms[454] = [0.60, 0.35, 0.0]
 
     bbox = FaceBoundingBox(0.40, 0.23, 0.60, 0.47, 0.20, 0.24, 0.048, 0.50, 0.35, 400, 230, 200, 240)
-    expr = ExpressionAnalysis("model face", ["model face"], 85.0, False, False, ExpressionSignals(0.1, 0.0, 0.05, 0.0, 0.1, 0.0, 0.9))
+    expr = ExpressionAnalysis(
+        "model face",
+        ["model face"],
+        85.0,
+        False,
+        False,
+        ExpressionSignals(0.1, 0.0, 0.05, 0.0, 0.1, 0.0, 0.9),
+    )
     jaw = JawlineAnalysis(80.0, "clean angle", JawlineMetrics(80, 80, 85, 80, 80, 85, 80, 150, 20))
     face = DetectedFace(
-        0, True, 1.0, 468, lms, HeadPose(0, 0, 0), 0.9, 0.9, 0.9, True,
-        0.048, 4.8, 1.0, [], bbox, expr, jaw,
+        0,
+        True,
+        1.0,
+        468,
+        lms,
+        HeadPose(0, 0, 0),
+        0.9,
+        0.9,
+        0.9,
+        True,
+        0.048,
+        4.8,
+        1.0,
+        [],
+        bbox,
+        expr,
+        jaw,
     )
     return FaceAnalysisResult(True, 1, True, 0, face, [face])
 
@@ -86,10 +108,17 @@ def _make_pose(crossed: bool = False, pocket: bool = False) -> BodyPoseResult:
     w_l = WristRelativePosition("left", True, "waist", False, False, False, 1.0, -0.5, 0.5)
     w_r = WristRelativePosition("right", True, "waist", False, False, False, 1.0, 0.5, 0.5)
     metrics = BodyPoseMetrics(
-        0.24, 240.0,
+        0.24,
+        240.0,
         TorsoOrientation(0.0, 0.0, 0.0, "front"),
         ArmAngles(20.0, 20.0, 180.0 - l_bend, 180.0 - r_bend, l_bend, r_bend),
-        w_l, w_r, 0.0, "upright", 0.95, 0.95, "balanced",
+        w_l,
+        w_r,
+        0.0,
+        "upright",
+        0.95,
+        0.95,
+        "balanced",
         BodyFraming("waist_up", 0.66, ["head", "shoulders", "arms", "hips"]),
     )
     return BodyPoseResult(True, 33, kps, metrics)
@@ -110,10 +139,7 @@ def _make_hand(
     hand_h: float = 0.12,
     tip_override: dict[int, tuple[float, float]] | None = None,
 ) -> DetectedHand:
-    pts = [
-        HandLandmarkPoint(i, HAND_LANDMARK_NAMES[i], cx, cy, 0.0)
-        for i in range(21)
-    ]
+    pts = [HandLandmarkPoint(i, HAND_LANDMARK_NAMES[i], cx, cy, 0.0) for i in range(21)]
     # Wrist at bottom, MCP near center, tips higher
     pts[0] = HandLandmarkPoint(0, "wrist", cx, cy + hand_h * 0.45, 0.0)
     pts[2] = HandLandmarkPoint(2, "thumb_mcp", cx - hand_w * 0.3, cy + hand_h * 0.1, 0.0)
@@ -138,8 +164,18 @@ def _make_hand(
         palm_size=0.06,
     )
     return DetectedHand(
-        0, handedness, 0.95, 21, pts, fs,
-        cx, cy, cx - hand_w / 2, cy - hand_h / 2, cx + hand_w / 2, cy + hand_h / 2,
+        0,
+        handedness,
+        0.95,
+        21,
+        pts,
+        fs,
+        cx,
+        cy,
+        cx - hand_w / 2,
+        cy - hand_h / 2,
+        cx + hand_w / 2,
+        cy + hand_h / 2,
     )
 
 
@@ -159,7 +195,9 @@ def test_all_15_hand_and_arm_gesture_classifiers() -> None:
     pose = _make_pose()
 
     # 1. Peace sign
-    r_peace = classify_hand_gestures([_make_hand(0.25, 0.40, index=True, middle=True, spread_ratio=0.45)], face, pose)
+    r_peace = classify_hand_gestures(
+        [_make_hand(0.25, 0.40, index=True, middle=True, spread_ratio=0.45)], face, pose
+    )
     assert "peace_sign" in r_peace.gesture_keys
 
     # 2. Thumbs up
@@ -167,12 +205,16 @@ def test_all_15_hand_and_arm_gesture_classifiers() -> None:
     assert "thumbs_up" in r_thumb.gesture_keys
 
     # 3. Finger gun
-    r_gun = classify_hand_gestures([_make_hand(0.25, 0.40, thumb=True, index=True, pinch_ratio=0.95)], face, pose)
+    r_gun = classify_hand_gestures(
+        [_make_hand(0.25, 0.40, thumb=True, index=True, pinch_ratio=0.95)], face, pose
+    )
     assert "finger_gun" in r_gun.gesture_keys
 
     # 4. Heart hands (two hands close at thumb & index tips)
     h_left = _make_hand(0.45, 0.60, "Left", tip_override={0: (0.42, 0.66), 4: (0.49, 0.62), 8: (0.49, 0.56)})
-    h_right = _make_hand(0.55, 0.60, "Right", tip_override={0: (0.58, 0.66), 4: (0.51, 0.62), 8: (0.51, 0.56)})
+    h_right = _make_hand(
+        0.55, 0.60, "Right", tip_override={0: (0.58, 0.66), 4: (0.51, 0.62), 8: (0.51, 0.56)}
+    )
     r_heart = classify_hand_gestures([h_left, h_right], face, pose)
     assert "heart_hands" in r_heart.gesture_keys
     assert GESTURE_FILTER_LABELS["heart_hands"] in r_heart.gesture_labels

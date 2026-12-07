@@ -6,11 +6,9 @@ import json
 import time
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from app.main import app
 from app.routes import extract as extract_route
-from app.routes import upload as upload_route
+from fastapi.testclient import TestClient
 from tests.test_api import _generate_test_video, _patch_storage
 
 client = TestClient(app)

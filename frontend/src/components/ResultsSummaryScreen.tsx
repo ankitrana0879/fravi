@@ -1,4 +1,10 @@
-import { AlertCircle, ArrowRight, RefreshCw, SlidersHorizontal, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  RefreshCw,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
 import type {
   AlbumMatchMode,
   AlbumResponse,
@@ -50,20 +56,24 @@ export function ResultsSummaryScreen({
   const keptFrames = framesResult.frames.filter((f) => f.kept);
   const analyzedPool = keptFrames.length > 0 ? keptFrames : framesResult.frames;
 
-  const rawDuration = framesResult.duration_seconds ?? extractionProgress?.duration_seconds;
+  const rawDuration =
+    framesResult.duration_seconds ?? extractionProgress?.duration_seconds;
   const durationLabel = rawDuration ? `${Math.round(rawDuration)}s` : "raw";
 
   const sortedFrames = [...analyzedPool].sort(
     (a, b) =>
       (b.fire_score_data?.fire_score ?? b.quality_score) -
-      (a.fire_score_data?.fire_score ?? a.quality_score)
+      (a.fire_score_data?.fire_score ?? a.quality_score),
   );
   const topFrames = sortedFrames.slice(0, 6);
 
   // Relative per-video "banger" count: top 20% with a minimum floor of 8 (or all frames if < 8)
   const relativeBangerFloor =
     analyzedPool.length > 0
-      ? Math.max(Math.min(8, analyzedPool.length), Math.ceil(analyzedPool.length * 0.2))
+      ? Math.max(
+          Math.min(8, analyzedPool.length),
+          Math.ceil(analyzedPool.length * 0.2),
+        )
       : 0;
   const bangerCount =
     albumResult?.returned_count ??
@@ -73,15 +83,23 @@ export function ResultsSummaryScreen({
 
   const computedPeak =
     sortedFrames.length > 0
-      ? Math.round(sortedFrames[0].fire_score_data?.fire_score ?? sortedFrames[0].quality_score)
+      ? Math.round(
+          sortedFrames[0].fire_score_data?.fire_score ??
+            sortedFrames[0].quality_score,
+        )
       : Math.round(framesResult.average_fire_score || 0);
-  const peakFire = Math.max(computedPeak, Math.round(framesResult.peak_fire_score ?? 0));
+  const peakFire = Math.max(
+    computedPeak,
+    Math.round(framesResult.peak_fire_score ?? 0),
+  );
 
-  const timeBuckets = new Set(analyzedPool.map((f) => Math.floor(f.timestamp_seconds / 1.5))).size;
+  const timeBuckets = new Set(
+    analyzedPool.map((f) => Math.floor(f.timestamp_seconds / 1.5)),
+  ).size;
   const distinctMoments = Math.max(
     framesResult.cluster_count || 0,
     albumResult?.diversity_clusters_represented || 0,
-    timeBuckets
+    timeBuckets,
   );
 
   const resBadge = framesResult.video_resolution
@@ -109,7 +127,11 @@ export function ResultsSummaryScreen({
               </button>
             )}
             {onBackToUpload && (
-              <button type="button" className="btn-glass" onClick={onBackToUpload}>
+              <button
+                type="button"
+                className="btn-glass"
+                onClick={onBackToUpload}
+              >
                 upload another clip 🎬
               </button>
             )}
@@ -126,7 +148,9 @@ export function ResultsSummaryScreen({
           <span className="sticker-badge sticker-badge--mint">
             ✨ {analyzedPool.length} hero shots ready
           </span>
-          <span className="sticker-badge sticker-badge--warm">💎 {resBadge}</span>
+          <span className="sticker-badge sticker-badge--warm">
+            💎 {resBadge}
+          </span>
           {extractionProgress?.elapsed_seconds !== undefined &&
             extractionProgress.elapsed_seconds !== null && (
               <span className="sticker-badge sticker-badge--amber">
@@ -135,15 +159,20 @@ export function ResultsSummaryScreen({
             )}
         </div>
 
-        <h1 className="landing-headline" style={{ fontSize: "clamp(1.85rem, 5vw, 2.95rem)" }}>
-          we found <span className="gradient-text">{bangerCount} bangers</span> from ur{" "}
-          {durationLabel} video 🔥
+        <h1
+          className="landing-headline"
+          style={{ fontSize: "clamp(1.85rem, 5vw, 2.95rem)" }}
+        >
+          we found <span className="gradient-text">{bangerCount} bangers</span>{" "}
+          from ur {durationLabel} video 🔥
         </h1>
 
         <p className="landing-sub">
-          Peak fire score hit <strong style={{ color: "#fff" }}>{peakFire}</strong> across{" "}
-          {distinctMoments} distinct moments ({analyzedPool.length} frames ranked). Jump straight
-          into your curated album or customize filters live with zero re-processing.
+          Peak fire score hit{" "}
+          <strong style={{ color: "#fff" }}>{peakFire}</strong> across{" "}
+          {distinctMoments} distinct moments ({analyzedPool.length} frames
+          ranked). Jump straight into your curated album or customize filters
+          live with zero re-processing.
         </p>
 
         {albumError && <div className="error-banner">{albumError}</div>}
@@ -187,17 +216,25 @@ export function ResultsSummaryScreen({
 
       {/* Top Banger Preview Grid */}
       {topFrames.length > 0 && (
-        <section className="glass-card filter-panel-card" aria-label="Top highlight frames">
+        <section
+          className="glass-card filter-panel-card"
+          aria-label="Top highlight frames"
+        >
           <div className="dock-row" style={{ justifyContent: "space-between" }}>
             <strong style={{ fontFamily: "var(--font-display)" }}>
-              🔥 top hits preview ({topFrames.length} of {analyzedPool.length} ranked)
+              🔥 top hits preview ({topFrames.length} of {analyzedPool.length}{" "}
+              ranked)
             </strong>
-            <span className="file-selected-size">tap any frame for breakdown</span>
+            <span className="file-selected-size">
+              tap any frame for breakdown
+            </span>
           </div>
 
           <div className="frames-grid">
             {topFrames.map((frame, i) => {
-              const score = Math.round(frame.fire_score_data?.fire_score ?? frame.quality_score);
+              const score = Math.round(
+                frame.fire_score_data?.fire_score ?? frame.quality_score,
+              );
               const tag =
                 frame.pose_tags?.tag_labels[0] ??
                 frame.hand_gestures?.gesture_labels[0] ??

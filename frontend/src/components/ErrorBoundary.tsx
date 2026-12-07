@@ -8,7 +8,10 @@ interface ErrorBoundaryState {
   hasError: boolean;
 }
 
-export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+export class ErrorBoundary extends Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
   state: ErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): ErrorBoundaryState {
@@ -22,7 +25,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render() {
     if (this.state.hasError) {
       return (
-        <main className="app-shell" style={{ justifyContent: "center", alignItems: "center" }}>
+        <main
+          className="app-shell"
+          style={{ justifyContent: "center", alignItems: "center" }}
+        >
           <section className="premium-card empty-album-card" role="alert">
             <h1 className="screen-title">something broke, try again</h1>
             <p className="screen-subtitle">

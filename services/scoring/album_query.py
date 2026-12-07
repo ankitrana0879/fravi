@@ -335,7 +335,7 @@ def _select_diverse_candidates(
         return capped, clusters, 0
 
     # Greedy clustering in descending album_score order: first member is the cluster representative.
-    clusters: list[tuple[str, list[AlbumRankedFrame]]] = []
+    cluster_buckets: list[tuple[str, list[AlbumRankedFrame]]] = []
     cluster_by_id: dict[str, str] = {}
 
     for cand in candidates:
@@ -344,7 +344,7 @@ def _select_diverse_candidates(
         emb_c = embeddings_map.get(cand.frame_id)
 
         assigned_cluster: str | None = None
-        for cluster_id, members in clusters:
+        for cluster_id, members in cluster_buckets:
             rep = members[0]
             same_cluster, _ = _frames_similarity_info(
                 item_c,
@@ -360,8 +360,8 @@ def _select_diverse_candidates(
                 break
 
         if assigned_cluster is None:
-            assigned_cluster = f"div_{len(clusters) + 1}"
-            clusters.append((assigned_cluster, [cand]))
+            assigned_cluster = f"div_{len(cluster_buckets) + 1}"
+            cluster_buckets.append((assigned_cluster, [cand]))
         cluster_by_id[cand.frame_id] = assigned_cluster
 
     # Stage 1: take highest-scoring representative from each distinct cluster
@@ -369,7 +369,7 @@ def _select_diverse_candidates(
     selected_ids: set[str] = set()
     cluster_counts: dict[str, int] = {}
 
-    for cluster_id, members in clusters:
+    for cluster_id, members in cluster_buckets:
         if len(selected) >= limit:
             break
         rep = members[0]
@@ -457,7 +457,9 @@ def _build_album_sections(
         item = frame_lookup[rf.frame_id]
         face = item.get("face_analysis") or {}
         main_face = face.get("main_face") if face.get("has_face") else None
-        jaw = float(main_face["jawline"]["jawline_score"]) if (main_face and main_face.get("jawline")) else None
+        jaw = (
+            float(main_face["jawline"]["jawline_score"]) if (main_face and main_face.get("jawline")) else None
+        )
         if jaw is not None and (jaw >= 60.0 or any("jawline" in mf.lower() for mf in rf.matched_filters)):
             jaw_candidates.append((jaw, rf))
     jaw_candidates.sort(key=lambda pair: (pair[0], pair[1].album_score), reverse=True)
@@ -506,7 +508,11 @@ def _build_album_sections(
         expr_appeal = float(expr.get("expression_appeal_score", 0.0)) if expr else 0.0
         pose_keys = set((item.get("pose_tags") or {}).get("tag_keys", []))
         lib_ids = set((item.get("pose_library") or {}).get("match_ids", []))
-        if (expr_tags & _CANDID_EXPRESSIONS) or (pose_keys & _CANDID_POSES) or (lib_ids & _CANDID_LIBRARY_IDS):
+        if (
+            (expr_tags & _CANDID_EXPRESSIONS)
+            or (pose_keys & _CANDID_POSES)
+            or (lib_ids & _CANDID_LIBRARY_IDS)
+        ):
             candid_candidates.append((expr_appeal * 0.5 + rf.album_score * 0.5, rf))
     candid_candidates.sort(key=lambda pair: (pair[0], pair[1].album_score), reverse=True)
     if candid_candidates:
@@ -538,9 +544,11 @@ def _build_album_sections(
                 "vibe_match",
                 "Vibe Match",
                 "✨",
-                f'Closest CLIP & filter resonance for "{vibe_text}"'
-                if vibe_text
-                else "Strongest CLIP aesthetic & mood-setting frames",
+                (
+                    f'Closest CLIP & filter resonance for "{vibe_text}"'
+                    if vibe_text
+                    else "Strongest CLIP aesthetic & mood-setting frames"
+                ),
                 [pair[1] for pair in vibe_candidates[:12]],
             )
         )
@@ -591,7 +599,11 @@ def _fallback_technical_score(item: dict[str, Any]) -> float:
     exp = float(metrics.get("exposure_score") or qual or 50.0)
     fire_data = item.get("fire_score_data") or {}
     comps = fire_data.get("components") or {}
-    comp = float((fire_data.get("composition_detail") or {}).get("composition_score") or comps.get("composition") or 55.0)
+    comp = float(
+        (fire_data.get("composition_detail") or {}).get("composition_score")
+        or comps.get("composition")
+        or 55.0
+    )
     laion = float(comps.get("laion_aesthetic") or 50.0)
     score = 0.40 * (qual if qual > 0 else 50.0) + 0.25 * exp + 0.20 * comp + 0.15 * laion
     return round(min(99.0, max(35.0, score)), 2)
@@ -634,7 +646,6 @@ def query_album_frames(
     strictness = min(100.0, max(0.0, float(spec.strictness)))
     min_pose_conf_pct = (strictness / 100.0) * 80.0
     min_expr_appeal = (strictness / 100.0) * 75.0
-    min_vibe_pass = 15.0 + (strictness / 100.0) * 40.0
     conflicts = detect_conflicting_filters(spec)
 
     source_pool = kept_manifest_frames or (all_manifest_frames or [])
@@ -654,8 +665,7 @@ def query_album_frames(
     hard_rules = parsed_text.rules
     residual_vibe_text = "" if "__vibe__" in ignored_set else parsed_text.residual_text
     parsed_rules_payload = [
-        {"rule_id": r.rule_id, "label": r.label, "source_phrase": r.source_phrase}
-        for r in hard_rules
+        {"rule_id": r.rule_id, "label": r.label, "source_phrase": r.source_phrase} for r in hard_rules
     ]
     unmeasured_text_note: str | None = None
     if residual_vibe_text:
@@ -666,9 +676,7 @@ def query_album_frames(
                 "source_phrase": residual_vibe_text,
             }
         )
-        unmeasured_text_note = (
-            f"couldn't check '{residual_vibe_text}' exactly, used closest vibe instead."
-        )
+        unmeasured_text_note = f"couldn't check '{residual_vibe_text}' exactly, used closest vibe instead."
 
     vibe_scores_by_id: dict[str, float] = {}
     vibe_summary: str | None = None
@@ -700,8 +708,7 @@ def query_album_frames(
 
     # Precompute hard-rule results across all frames so failing frames always rank below passing ones
     rule_eval_by_id: dict[str, tuple[bool, int, list[str]]] = {
-        item["frame_id"]: evaluate_text_rules(item, hard_rules)
-        for item in all_pool
+        item["frame_id"]: evaluate_text_rules(item, hard_rules) for item in all_pool
     }
 
     # Tier 1: Exact filter matches (only when kept frames have AI / fire analysis)
@@ -726,7 +733,9 @@ def query_album_frames(
             overall_fire = float(fire_data.get("fire_score", _fallback_technical_score(item)))
             laion_score = (
                 float(fire_data["components"]["laion_aesthetic"])
-                if (fire_data.get("components") and fire_data["components"].get("laion_aesthetic") is not None)
+                if (
+                    fire_data.get("components") and fire_data["components"].get("laion_aesthetic") is not None
+                )
                 else overall_fire
             )
 
@@ -757,15 +766,11 @@ def query_album_frames(
 
             if spec.min_aesthetic_score is not None:
                 passed_aes = laion_score >= spec.min_aesthetic_score
-                checks.append(
-                    (passed_aes, laion_score, f"aesthetic ≥ {int(spec.min_aesthetic_score)}")
-                )
+                checks.append((passed_aes, laion_score, f"aesthetic ≥ {int(spec.min_aesthetic_score)}"))
 
             if spec.min_fire_score is not None:
                 passed_fire = overall_fire >= spec.min_fire_score
-                checks.append(
-                    (passed_fire, overall_fire, f"fire ≥ {int(spec.min_fire_score)}")
-                )
+                checks.append((passed_fire, overall_fire, f"fire ≥ {int(spec.min_fire_score)}"))
 
             vibe_val = vibe_scores_by_id.get(fid)
             card_tiebreak = 0.0
@@ -796,9 +801,7 @@ def query_album_frames(
                 else:
                     matched_checks = [c for c in checks if c[0]]
                     passed = (
-                        (len(matched_checks) == len(checks))
-                        if mode == "AND"
-                        else (len(matched_checks) > 0)
+                        (len(matched_checks) == len(checks)) if mode == "AND" else (len(matched_checks) > 0)
                     )
                     if not passed:
                         continue
@@ -828,10 +831,24 @@ def query_album_frames(
                     all_tags=_collect_all_frame_tags(item),
                     vibe_score=round(vibe_val, 2) if vibe_val is not None else None,
                     is_fallback=False,
-                    eye_openness=float(main_face["eye_openness"]) if main_face and "eye_openness" in main_face else None,
-                    left_eye_openness=float(main_face["left_eye_openness"]) if main_face and "left_eye_openness" in main_face else None,
-                    right_eye_openness=float(main_face["right_eye_openness"]) if main_face and "right_eye_openness" in main_face else None,
-                    eyes_open=bool(main_face["eyes_open"]) if main_face and "eyes_open" in main_face else None,
+                    eye_openness=(
+                        float(main_face["eye_openness"])
+                        if main_face and "eye_openness" in main_face
+                        else None
+                    ),
+                    left_eye_openness=(
+                        float(main_face["left_eye_openness"])
+                        if main_face and "left_eye_openness" in main_face
+                        else None
+                    ),
+                    right_eye_openness=(
+                        float(main_face["right_eye_openness"])
+                        if main_face and "right_eye_openness" in main_face
+                        else None
+                    ),
+                    eyes_open=(
+                        bool(main_face["eyes_open"]) if main_face and "eyes_open" in main_face else None
+                    ),
                 )
             )
 
@@ -871,7 +888,9 @@ def query_album_frames(
                 key=lambda x: (
                     -rule_eval_by_id.get(x["frame_id"], (True, 0, []))[1],
                     float(vibe_scores_by_id.get(x["frame_id"], 0.0)) * 0.4
-                    + float((x.get("fire_score_data") or {}).get("fire_score") or _fallback_technical_score(x)),
+                    + float(
+                        (x.get("fire_score_data") or {}).get("fire_score") or _fallback_technical_score(x)
+                    ),
                 ),
                 reverse=True,
             )
@@ -910,7 +929,9 @@ def query_album_frames(
         backfill_candidates: list[AlbumRankedFrame] = []
         for item in remaining_items:
             fid = item["frame_id"]
-            fire_val = float((item.get("fire_score_data") or {}).get("fire_score") or _fallback_technical_score(item))
+            fire_val = float(
+                (item.get("fire_score_data") or {}).get("fire_score") or _fallback_technical_score(item)
+            )
             vibe_val = vibe_scores_by_id.get(fid)
             item_face = item.get("face_analysis") or {}
             item_main_face = item_face.get("main_face") if item_face.get("has_face") else None
@@ -929,10 +950,26 @@ def query_album_frames(
                     all_tags=_collect_all_frame_tags(item),
                     vibe_score=round(vibe_val, 2) if vibe_val is not None else None,
                     is_fallback=True,
-                    eye_openness=float(item_main_face["eye_openness"]) if item_main_face and "eye_openness" in item_main_face else None,
-                    left_eye_openness=float(item_main_face["left_eye_openness"]) if item_main_face and "left_eye_openness" in item_main_face else None,
-                    right_eye_openness=float(item_main_face["right_eye_openness"]) if item_main_face and "right_eye_openness" in item_main_face else None,
-                    eyes_open=bool(item_main_face["eyes_open"]) if item_main_face and "eyes_open" in item_main_face else None,
+                    eye_openness=(
+                        float(item_main_face["eye_openness"])
+                        if item_main_face and "eye_openness" in item_main_face
+                        else None
+                    ),
+                    left_eye_openness=(
+                        float(item_main_face["left_eye_openness"])
+                        if item_main_face and "left_eye_openness" in item_main_face
+                        else None
+                    ),
+                    right_eye_openness=(
+                        float(item_main_face["right_eye_openness"])
+                        if item_main_face and "right_eye_openness" in item_main_face
+                        else None
+                    ),
+                    eyes_open=(
+                        bool(item_main_face["eyes_open"])
+                        if item_main_face and "eyes_open" in item_main_face
+                        else None
+                    ),
                 )
             )
 
@@ -1025,10 +1062,7 @@ def query_album_frames(
     empty_message: str | None = None
     relax_suggestions: list[str] = []
     if exact_matches_count == 0 and has_any_filter:
-        empty_message = (
-            fallback_message
-            or "no exact match, so here's the closest fire we found 🔥"
-        )
+        empty_message = fallback_message or "no exact match, so here's the closest fire we found 🔥"
         if mode == "AND" and (len(spec.poses) + len(spec.expressions) >= 2 or conflicts):
             relax_suggestions.append("Switch match mode from AND to OR to include partial matches.")
         if conflicts:
@@ -1046,11 +1080,11 @@ def query_album_frames(
                 f"Lower minimum aesthetic score from {int(spec.min_aesthetic_score)} to {max(40, int(spec.min_aesthetic_score) - 20)}."
             )
         if not relax_suggestions:
-            relax_suggestions.append("Try removing one pose/expression filter or searching with custom vibe text only.")
+            relax_suggestions.append(
+                "Try removing one pose/expression filter or searching with custom vibe text only."
+            )
 
-    title = spec.album_title or (
-        f'"{vibe_text}" Album' if vibe_text else "Curated Angles Album"
-    )
+    title = spec.album_title or (f'"{vibe_text}" Album' if vibe_text else "Curated Angles Album")
 
     spec_snapshot = {
         "poses": list(spec.poses),

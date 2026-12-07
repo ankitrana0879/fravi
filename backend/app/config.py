@@ -5,15 +5,14 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import Literal, cast
 
 # Resolve repository root (`Fravi/`) regardless of working directory.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-STORAGE_DIR = Path(
-    os.environ.get("FRAVI_STORAGE_DIR", str(PROJECT_ROOT / "storage"))
-).resolve()
+STORAGE_DIR = Path(os.environ.get("FRAVI_STORAGE_DIR", str(PROJECT_ROOT / "storage"))).resolve()
 UPLOADS_DIR = STORAGE_DIR / "uploads"
 JOBS_DIR = STORAGE_DIR / "jobs"
 FRAMES_DIR = STORAGE_DIR / "frames"
@@ -25,7 +24,11 @@ STREAM_CHUNK_BYTES = 1024 * 1024  # 1 MiB
 RETENTION_HOURS = float(os.environ.get("FRAVI_RETENTION_HOURS", "24"))
 
 DEFAULT_SAMPLE_FPS = float(os.environ.get("FRAVI_DEFAULT_SAMPLE_FPS", "4.0"))
-DEFAULT_IMAGE_FORMAT = os.environ.get("FRAVI_DEFAULT_IMAGE_FORMAT", "png")
+_raw_fmt = os.environ.get("FRAVI_DEFAULT_IMAGE_FORMAT", "png").lower()
+DEFAULT_IMAGE_FORMAT: Literal["png", "jpg"] = cast(
+    Literal["png", "jpg"],
+    _raw_fmt if _raw_fmt in {"png", "jpg"} else "png",
+)
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".webm"}
 ALLOWED_MIME_TYPES = {

@@ -29,16 +29,12 @@
   --keycap-text: #2f3031;
   --keycap-radius: 8px;
   --keycap-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.88),
-    0 8px 22px rgba(255, 255, 255, 0.12),
-    0 2px 6px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 0 0 1px rgba(0, 0, 0, 0.88), 0 8px 22px rgba(255, 255, 255, 0.12),
+    0 2px 6px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.92),
     inset 0 -2px 0 rgba(0, 0, 0, 0.18);
   --keycap-shadow-pressed:
-    0 0 0 1px rgba(0, 0, 0, 0.92),
-    0 3px 10px rgba(255, 255, 255, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+    0 0 0 1px rgba(0, 0, 0, 0.92), 0 3px 10px rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
 
   /* Radii */
   --radius-pill: 9999px;
@@ -48,17 +44,18 @@
 
   /* Shadows & Warm Glows */
   --shadow-glass:
-    0 22px 60px rgba(0, 0, 0, 0.65),
-    0 0 42px rgba(255, 47, 58, 0.12),
+    0 22px 60px rgba(0, 0, 0, 0.65), 0 0 42px rgba(255, 47, 58, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --shadow-card-hover:
-    0 18px 40px rgba(0, 0, 0, 0.6),
-    0 0 28px rgba(255, 107, 74, 0.18);
+    0 18px 40px rgba(0, 0, 0, 0.6), 0 0 28px rgba(255, 107, 74, 0.18);
   --focus-ring-warm: 0 0 0 2px #07080a, 0 0 0 4px rgba(255, 179, 71, 0.72);
 
   /* Typography */
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:
+    "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
 
   /* Motion */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);

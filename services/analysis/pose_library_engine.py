@@ -263,7 +263,6 @@ def extract_frame_features(
         kps = body_pose.keypoints
         m = body_pose.metrics
         l_sh, r_sh = kps[11], kps[12]
-        l_el, r_el = kps[13], kps[14]
         l_wr, r_wr = kps[15], kps[16]
         l_hip, r_hip = kps[23], kps[24]
         l_knee, r_knee = kps[25], kps[26]
@@ -275,7 +274,9 @@ def extract_frame_features(
         features["body_lean_abs"] = abs(m.body_lean_angle_deg)
         features["is_rear_shoulders"] = l_sh.x < r_sh.x - 0.04
 
-        bends = [b for b in (m.arm_angles.left_elbow_bend_deg, m.arm_angles.right_elbow_bend_deg) if b is not None]
+        bends = [
+            b for b in (m.arm_angles.left_elbow_bend_deg, m.arm_angles.right_elbow_bend_deg) if b is not None
+        ]
         features["max_elbow_bend"] = max(bends) if bends else 0.0
         features["min_elbow_bend"] = min(bends) if bends else 0.0
 
@@ -286,12 +287,17 @@ def extract_frame_features(
         features["hip_height_ratio"] = round(hip_y, 4)
 
         # Hip touch check
-        l_near_hip = _vis(l_wr) and _vis(l_hip) and math.hypot(l_wr.x - l_hip.x, l_wr.y - l_hip.y) <= 0.48 * sh_w
-        r_near_hip = _vis(r_wr) and _vis(r_hip) and math.hypot(r_wr.x - r_hip.x, r_wr.y - r_hip.y) <= 0.48 * sh_w
+        l_near_hip = (
+            _vis(l_wr) and _vis(l_hip) and math.hypot(l_wr.x - l_hip.x, l_wr.y - l_hip.y) <= 0.48 * sh_w
+        )
+        r_near_hip = (
+            _vis(r_wr) and _vis(r_hip) and math.hypot(r_wr.x - r_hip.x, r_wr.y - r_hip.y) <= 0.48 * sh_w
+        )
         features["any_wrist_near_hip"] = l_near_hip or r_near_hip
 
         # Hoodie front kangaroo pocket check (inward from shoulders, lower torso / upper hip)
         torso_cx = (l_sh.x + r_sh.x) / 2.0
+
         def _in_hoodie_pocket(wr: PoseKeypoint) -> bool:
             return (
                 _vis(wr)
@@ -316,9 +322,7 @@ def extract_frame_features(
 
         features["any_arm_dangling"] = _is_dangling(
             l_wr, m.arm_angles.left_elbow_bend_deg, m.arm_angles.left_shoulder_angle_deg
-        ) or _is_dangling(
-            r_wr, m.arm_angles.right_elbow_bend_deg, m.arm_angles.right_shoulder_angle_deg
-        )
+        ) or _is_dangling(r_wr, m.arm_angles.right_elbow_bend_deg, m.arm_angles.right_shoulder_angle_deg)
 
         # Stretched overhead arm
         def _is_stretched(wr: PoseKeypoint, bend: float | None, sh_ang: float | None) -> bool:

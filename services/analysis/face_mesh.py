@@ -14,11 +14,12 @@ from typing import Any, Callable
 
 import cv2
 import numpy as np
-from .expression import ExpressionAnalysis, ExpressionSignals, analyze_face_expression
-from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
 
 from services.queue.job_queue import JobCancelledError
 from services.scoring.jawline import JawlineAnalysis, JawlineMetrics, score_frame_jawline
+
+from ._runtime import get_cached_thread_resource, load_bgr_for_inference, optimal_analysis_workers
+from .expression import ExpressionAnalysis, ExpressionSignals, analyze_face_expression
 
 _MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/face_landmarker/"
@@ -37,11 +38,11 @@ _RIGHT_EYE_VERT = ((386, 374), (385, 380))
 _PNP_INDICES = [1, 152, 33, 263, 61, 291]
 _PNP_3D_MODEL = np.array(
     [
-        [0.0, 0.0, 0.0],          # Nose tip
-        [0.0, -330.0, -65.0],     # Chin
+        [0.0, 0.0, 0.0],  # Nose tip
+        [0.0, -330.0, -65.0],  # Chin
         [-225.0, 170.0, -135.0],  # Left eye outer corner
-        [225.0, 170.0, -135.0],   # Right eye outer corner
-        [-150.0, -150.0, -125.0], # Left mouth corner
+        [225.0, 170.0, -135.0],  # Right eye outer corner
+        [-150.0, -150.0, -125.0],  # Left mouth corner
         [150.0, -150.0, -125.0],  # Right mouth corner
     ],
     dtype=np.float64,
@@ -260,8 +261,8 @@ def _compute_head_pose(
     if not ok:
         return HeadPose(yaw=0.0, pitch=0.0, roll=0.0)
 
-    rmat, _ = cv2.Rodrigues(rot_vec)
-    return _rotation_matrix_to_euler_deg(rmat)
+    rmat_arr, _ = cv2.Rodrigues(rot_vec)
+    return _rotation_matrix_to_euler_deg(np.asarray(rmat_arr, dtype=np.float64))
 
 
 def _compute_bbox_and_visibility(
@@ -362,14 +363,9 @@ def _analyze_bgr_with_landmarker(
         )
 
         serialized_landmarks = [
-            [round(float(lm.x), 5), round(float(lm.y), 5), round(float(lm.z), 5)]
-            for lm in landmarks_468
+            [round(float(lm.x), 5), round(float(lm.y), 5), round(float(lm.z), 5)] for lm in landmarks_468
         ]
-        bs_map = (
-            {cat.category_name: float(cat.score) for cat in blendshapes}
-            if blendshapes
-            else None
-        )
+        bs_map = {cat.category_name: float(cat.score) for cat in blendshapes} if blendshapes else None
         expression = analyze_face_expression(
             landmarks_468=serialized_landmarks,
             eye_openness=eye_openness,
@@ -411,9 +407,9 @@ def _analyze_bgr_with_landmarker(
     max_area = max(max_area, 1e-6)
 
     for item in preliminary:
-        bbox: FaceBoundingBox = item["bbox"]
-        relative_size = bbox.area_ratio / max_area
-        center_dist = math.hypot(bbox.center_x - 0.5, bbox.center_y - 0.5)
+        item_bbox: FaceBoundingBox = item["bbox"]
+        relative_size = item_bbox.area_ratio / max_area
+        center_dist = math.hypot(item_bbox.center_x - 0.5, item_bbox.center_y - 0.5)
         centering_score = max(0.0, 1.0 - (center_dist / 0.70710678))
         item["subject_score"] = round(0.65 * relative_size + 0.35 * centering_score, 4)
 
@@ -472,15 +468,14 @@ def _analyze_bgr_lightweight_haar(bgr: np.ndarray) -> FaceAnalysisResult:
     """Fast, ~2MB RAM OpenCV Haar face+eye detector for low-memory hosts."""
     h, w = bgr.shape[:2]
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    haar_dir = getattr(getattr(cv2, "data", None), "haarcascades", "")
     face_cascade = get_cached_thread_resource(
         ("haar_face",),
-        lambda: cv2.CascadeClassifier(
-            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        ),
+        lambda: cv2.CascadeClassifier(haar_dir + "haarcascade_frontalface_default.xml"),
     )
     eye_cascade = get_cached_thread_resource(
         ("haar_eye",),
-        lambda: cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_eye.xml"),
+        lambda: cv2.CascadeClassifier(haar_dir + "haarcascade_eye.xml"),
     )
     rects = face_cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=4, minSize=(36, 36))
     if len(rects) == 0:
@@ -556,10 +551,7 @@ def _analyze_bgr_lightweight_haar(bgr: np.ndarray) -> FaceAnalysisResult:
         )
 
     final_faces = [
-        DetectedFace(
-            **{**f.__dict__, "is_main_subject": (i == best_idx)}
-        )
-        for i, f in enumerate(faces)
+        DetectedFace(**{**f.__dict__, "is_main_subject": (i == best_idx)}) for i, f in enumerate(faces)
     ]
     return FaceAnalysisResult(
         has_face=True,
@@ -608,9 +600,7 @@ def analyze_frames_faces(
         except JobCancelledError:
             raise
         except Exception as exc:
-            logging.getLogger("fravi.pipeline").warning(
-                "face_mesh fallback on frame=%s: %s", fid, exc
-            )
+            logging.getLogger("fravi.pipeline").warning("face_mesh fallback on frame=%s: %s", fid, exc)
             res = FaceAnalysisResult(
                 has_face=False,
                 face_count=0,

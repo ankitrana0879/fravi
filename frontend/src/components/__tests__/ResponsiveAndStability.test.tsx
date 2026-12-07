@@ -33,7 +33,11 @@ describe("Responsive, touch, pagination & ErrorBoundary stability", () => {
   it("checks zero horizontal overflow across 360px, 390px, 768px, 1440px, and 3840px viewports", () => {
     const widths = [360, 390, 768, 1440, 3840];
     for (const w of widths) {
-      Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: w });
+      Object.defineProperty(window, "innerWidth", {
+        writable: true,
+        configurable: true,
+        value: w,
+      });
       render(
         <UploadScreen
           isUploading={false}
@@ -44,9 +48,11 @@ describe("Responsive, touch, pagination & ErrorBoundary stability", () => {
           onCancelUpload={vi.fn()}
           onTryDemo={vi.fn()}
           onClearError={vi.fn()}
-        />
+        />,
       );
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+        window.innerWidth,
+      );
       cleanup();
     }
   });
@@ -85,12 +91,20 @@ describe("Responsive, touch, pagination & ErrorBoundary stability", () => {
         framesResult={null}
         onChangeVibe={vi.fn()}
         onNewVideo={vi.fn()}
-      />
+      />,
     );
 
-    expect(screen.getAllByRole("button", { name: /View photo \d+ full size/ }).length).toBe(60);
-    fireEvent.click(screen.getByRole("button", { name: "show more photos (15 left)" }));
-    expect(screen.getAllByRole("button", { name: /View photo \d+ full size/ }).length).toBe(75);
+    expect(
+      screen.getAllByRole("button", { name: /View photo \d+ full size/ })
+        .length,
+    ).toBe(60);
+    fireEvent.click(
+      screen.getByRole("button", { name: "show more photos (15 left)" }),
+    );
+    expect(
+      screen.getAllByRole("button", { name: /View photo \d+ full size/ })
+        .length,
+    ).toBe(75);
   });
 
   it("catches component errors in ErrorBoundary with friendly retry UI", () => {
@@ -102,7 +116,7 @@ describe("Responsive, touch, pagination & ErrorBoundary stability", () => {
       render(
         <ErrorBoundary>
           <Bomb />
-        </ErrorBoundary>
+        </ErrorBoundary>,
       );
       expect(screen.getByText("something broke, try again")).toBeTruthy();
       expect(screen.getByRole("button", { name: "try again" })).toBeTruthy();

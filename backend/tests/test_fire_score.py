@@ -7,16 +7,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from services.analysis.body_pose import (
-    POSE_KEYPOINT_NAMES,
-    ArmAngles,
-    BodyFraming,
-    BodyPoseMetrics,
-    BodyPoseResult,
-    PoseKeypoint,
-    TorsoOrientation,
-    WristRelativePosition,
-)
 from services.analysis.expression import ExpressionAnalysis, ExpressionSignals
 from services.analysis.face_mesh import (
     DetectedFace,
@@ -39,12 +29,27 @@ def _make_face(eye_x: float = 0.34, eye_y: float = 0.33, y_min: float = 0.22) ->
     lms[33] = [eye_x - 0.04, eye_y, 0.0]
     lms[263] = [eye_x + 0.04, eye_y, 0.0]
     bbox = FaceBoundingBox(
-        eye_x - 0.08, y_min, eye_x + 0.08, y_min + 0.22,
-        0.16, 0.22, 0.035, eye_x, y_min + 0.11, 100, 80, 80, 110,
+        eye_x - 0.08,
+        y_min,
+        eye_x + 0.08,
+        y_min + 0.22,
+        0.16,
+        0.22,
+        0.035,
+        eye_x,
+        y_min + 0.11,
+        100,
+        80,
+        80,
+        110,
     )
-    expr = ExpressionAnalysis("smiling", ["smiling"], 88.0, False, False, ExpressionSignals(0.7, 0, 0.1, 0, 0.1, 0, 0.9))
+    expr = ExpressionAnalysis(
+        "smiling", ["smiling"], 88.0, False, False, ExpressionSignals(0.7, 0, 0.1, 0, 0.1, 0, 0.9)
+    )
     jaw = JawlineAnalysis(82.0, "clean", JawlineMetrics(82, 82, 85, 82, 82, 85, 82, 150, 20))
-    face = DetectedFace(0, True, 1.0, 468, lms, HeadPose(4, -3, 0), 0.9, 0.9, 0.9, True, 0.035, 3.5, 1.0, [], bbox, expr, jaw)
+    face = DetectedFace(
+        0, True, 1.0, 468, lms, HeadPose(4, -3, 0), 0.9, 0.9, 0.9, True, 0.035, 3.5, 1.0, [], bbox, expr, jaw
+    )
     return FaceAnalysisResult(True, 1, True, 0, face, [face])
 
 
@@ -68,11 +73,14 @@ def test_composition_and_lighting_distinguish_clean_vs_cluttered_cropped() -> No
     assert good_res.composition.rule_of_thirds_score > bad_res.composition.rule_of_thirds_score
     assert good_res.composition.headroom_score > bad_res.composition.headroom_score
     assert good_res.composition.centering_score > bad_res.composition.centering_score
-    assert good_res.composition.background_cleanliness_score > bad_res.composition.background_cleanliness_score
+    assert (
+        good_res.composition.background_cleanliness_score > bad_res.composition.background_cleanliness_score
+    )
     assert good_res.lighting.lighting_score > bad_res.lighting.lighting_score + 25.0
 
 
-def test_real_laion_aesthetic_predictor_via_clip(tmp_path: Path) -> None:
+def test_real_laion_aesthetic_predictor_via_clip(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("FRAVI_LIGHTWEIGHT_MODE", "0")
     img = np.full((384, 384, 3), 120, dtype=np.uint8)
     cv2.circle(img, (192, 160), 75, (215, 175, 130), -1)
     cv2.rectangle(img, (90, 260), (294, 384), (70, 95, 125), -1)
@@ -89,7 +97,9 @@ def test_real_laion_aesthetic_predictor_via_clip(tmp_path: Path) -> None:
 def test_configurable_fire_score_weights_and_optional_jawline() -> None:
     img = np.full((400, 400, 3), 125, dtype=np.uint8)
     comp_light = evaluate_composition_and_lighting(img, exposure_score=85.0)
-    laion = LaionAestheticResult(score_0_100=70.0, raw_score=6.35, model_name="LAION-AI/sa_0_4_vit_b_32_linear", available=True)
+    laion = LaionAestheticResult(
+        score_0_100=70.0, raw_score=6.35, model_name="LAION-AI/sa_0_4_vit_b_32_linear", available=True
+    )
 
     # With jawline included
     res_with_jaw = compute_fire_score(
