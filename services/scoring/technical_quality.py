@@ -238,7 +238,7 @@ def evaluate_frame_quality(image_path: Path) -> tuple[float, FrameQualityMetrics
     """
     is_lightweight = os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1"
     if is_lightweight:
-        working_bgr = load_bgr_for_inference(image_path, max_dim=480)
+        working_bgr = load_bgr_for_inference(image_path, max_dim=720)
     else:
         bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
         if bgr is None:
@@ -292,15 +292,15 @@ def _determine_quality_rejection(
     metrics: FrameQualityMetrics,
     min_quality_score: float,
 ) -> str | None:
-    """Reject only true unrecoverable garbage (fully black, severe whiteout, or extreme blur)."""
+    """Reject unrecoverable garbage: black frames, whiteouts, focus blur, and motion blur."""
     _ = (quality_score, min_quality_score)
     if metrics.mean_luminance < 5.0 and metrics.exposure_status == "underexposed":
         return "fully_black"
     if metrics.mean_luminance > 249.0 and metrics.exposure_status == "overexposed":
         return "extreme_whiteout"
-    if metrics.blur_score < 22.0 and metrics.laplacian_variance < 12.0:
+    if metrics.blur_score < 26.0:
         return "blurry"
-    if metrics.blur_score < 16.0:
+    if metrics.laplacian_variance < 18.0 and metrics.blur_score < 30.0:
         return "blurry"
     return None
 
@@ -417,7 +417,6 @@ def filter_and_cluster_frames(
     if kept_now < desired_floor:
         duplicate_candidates.sort(key=lambda item: (item[1], item[2].laplacian_variance), reverse=True)
         garbage_candidates.sort(key=lambda item: (item[1], item[2].laplacian_variance), reverse=True)
-        # Prefer unique temporal spacing / sharpest candidates across duplicates first, then garbage only if needed
         for pool_list in (duplicate_candidates, garbage_candidates):
             for frame_id, quality_score, metrics, phash in pool_list:
                 if kept_now >= desired_floor:

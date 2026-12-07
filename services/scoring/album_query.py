@@ -649,6 +649,21 @@ def query_album_frames(
     conflicts = detect_conflicting_filters(spec)
 
     source_pool = kept_manifest_frames or (all_manifest_frames or [])
+
+    def _is_sharp_frame(item: dict[str, Any]) -> bool:
+        metrics = item.get("metrics") or {}
+        blur = metrics.get("blur_score")
+        motion = metrics.get("motion_blur_score")
+        if blur is not None and float(blur) < 34.0:
+            return False
+        if motion is not None and blur is not None and float(motion) < 32.0 and float(blur) < 50.0:
+            return False
+        return True
+
+    sharp_pool = [item for item in source_pool if _is_sharp_frame(item)]
+    if len(sharp_pool) >= min(8, len(source_pool)):
+        source_pool = sharp_pool
+
     all_pool = all_manifest_frames or source_pool
     frame_lookup = {item["frame_id"]: item for item in all_pool}
 
@@ -713,8 +728,8 @@ def query_album_frames(
 
     # Tier 1: Exact filter matches (only when kept frames have AI / fire analysis)
     tier1_candidates: list[AlbumRankedFrame] = []
-    if kept_manifest_frames and has_fire_analysis:
-        for item in kept_manifest_frames:
+    if source_pool and has_fire_analysis:
+        for item in source_pool:
             fid = item["frame_id"]
             pose_map = _extract_frame_pose_confidences(item)
 

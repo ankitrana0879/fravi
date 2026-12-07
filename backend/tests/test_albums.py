@@ -361,3 +361,18 @@ def test_album_strictness_filtering() -> None:
     )
     assert picky_res.total_matches == 1
     assert picky_res.ranked_frames[0].frame_id == "strong_pose"
+
+
+def test_blurry_frames_excluded_when_sharp_frames_exist() -> None:
+    frames = [_make_manifest_frame(f"sharp_{i}", timestamp=float(i), fire_score=75.0) for i in range(9)]
+    for f in frames:
+        f["metrics"] = {"blur_score": 72.0, "motion_blur_score": 70.0, "exposure_score": 80.0}
+
+    blurry = _make_manifest_frame("blurry_0", timestamp=20.0, fire_score=95.0)
+    blurry["metrics"] = {"blur_score": 20.0, "motion_blur_score": 25.0, "exposure_score": 80.0}
+    frames.append(blurry)
+
+    res = query_album_frames("job_blur", frames, AlbumQuerySpec(limit=30))
+    ids = {rf.frame_id for rf in res.ranked_frames}
+    assert "blurry_0" not in ids
+    assert len(res.ranked_frames) == 9
