@@ -30,11 +30,11 @@ def _default_max_duration() -> float:
 
 MAX_VIDEO_DURATION_SECONDS = _default_max_duration()
 MAX_FRAMES_PER_VIDEO = max(
-    12,
+    10,
     int(
         os.environ.get(
             "FRAVI_MAX_FRAMES_PER_VIDEO",
-            "16" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "120",
+            "12" if os.environ.get("FRAVI_LIGHTWEIGHT_MODE", "0") == "1" else "120",
         )
     ),
 )
@@ -325,47 +325,55 @@ def _run_ffmpeg_fast_seek_pass(
     on_progress_step: Callable[[float, int], None] | None = None,
     cancel_event: threading.Event | None = None,
 ) -> list[tuple[Path, float]]:
-    """Extract evenly spaced frames via input-side `-ss` seeking (10x faster on 0.15 CPU)."""
-    count = max(8, target_count)
+    """Extract evenly spaced frames in ONE FFmpeg command via input-side `-ss` seeking."""
+    count = max(8, min(14, target_count))
     start_ts = min(0.15, effective_duration * 0.05)
     end_ts = max(start_ts + 0.1, effective_duration - 0.15)
     span = max(0.1, end_ts - start_ts)
-    results: list[tuple[Path, float]] = []
+
+    cmd: list[str] = [
+        ffmpeg_path,
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-threads",
+        str(FFMPEG_THREADS),
+    ]
+    planned: list[tuple[Path, float]] = []
+    for idx in range(count):
+        ts = start_ts + (span * idx / max(1, count - 1))
+        out_path = output_dir / f"fps_{idx + 1:06d}.{image_format}"
+        planned.append((out_path, round(ts, 6)))
+        cmd.extend(["-skip_loop_filter", "all", "-ss", f"{ts:.3f}", "-i", str(video_path)])
+
+    codec = _codec_args(image_format)
+    for idx, (out_path, _) in enumerate(planned):
+        cmd.extend(["-map", f"{idx}:v:0", "-an", "-sn", "-dn", "-frames:v", "1", *codec, str(out_path)])
+
+    if on_progress_step:
+        on_progress_step(0.15, 0)
 
     with _FFMPEG_SEMAPHORE:
-        for idx in range(count):
+        if cancel_event and cancel_event.is_set():
+            raise JobCancelledError("Extraction cancelled by user.")
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        while proc.poll() is None:
             if cancel_event and cancel_event.is_set():
+                proc.terminate()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
                 raise JobCancelledError("Extraction cancelled by user.")
-            ts = start_ts + (span * idx / max(1, count - 1))
-            out_path = output_dir / f"fps_{idx + 1:06d}.{image_format}"
-            cmd = [
-                ffmpeg_path,
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-y",
-                "-threads",
-                str(FFMPEG_THREADS),
-                "-skip_loop_filter",
-                "all",
-                "-ss",
-                f"{ts:.3f}",
-                "-i",
-                str(video_path),
-                "-an",
-                "-sn",
-                "-dn",
-                "-frames:v",
-                "1",
-                *_codec_args(image_format),
-                str(out_path),
-            ]
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15, check=False)
-            if proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 0:
-                results.append((out_path, round(ts, 6)))
+            done_now = sum(1 for p, _ in planned if p.is_file() and p.stat().st_size > 0)
             if on_progress_step:
-                on_progress_step((idx + 1) / float(count), len(results))
+                on_progress_step(max(0.15, min(0.95, done_now / float(count))), done_now)
+            threading.Event().wait(0.35)
 
+    results = [(p, ts) for p, ts in planned if p.is_file() and p.stat().st_size > 0]
+    if on_progress_step:
+        on_progress_step(1.0, len(results))
     return results
 
 
